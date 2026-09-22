@@ -1,0 +1,33 @@
+appId: com.yourcompany.quitsmokingcoach
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Your journey to a"
+- tapOn: "Get Started"
+
+# Screen 2: Smoking Information
+- assertVisible: "Tell us about your smoking habits"
+- tapOn:
+    id: "cigarettesPerDay"
+    optional: true
+- inputText: "15"
+- tapOn: "Continue"
+
+# Screen 3: Motivation
+- assertVisible: "Why do you want to quit?"
+- tapOn: "Improve my health"
+- tapOn: "Save money"
+- tapOn: "Continue"
+
+# Screen 4: Quit Date
+- assertVisible: "When do you want to quit?"
+- tapOn: "Quit Today"
+- tapOn: "Continue"
+
+# Screen 5: Account (skip)
+- assertVisible: "Create an account (optional)"
+- tapOn: "Continue without account"
+
+# Lands on Home dashboard
+- assertVisible: "Smoke-Free Time"
+- assertVisible: "CRAVING NOW?"

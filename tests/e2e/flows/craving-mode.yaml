@@ -1,0 +1,11 @@
+appId: com.yourcompany.quitsmokingcoach
+# Assumes onboarding has already been completed on this device/session.
+---
+- launchApp:
+    clearState: false
+- assertVisible: "Smoke-Free Time"
+- tapOn: "Cravings"
+- tapOn: "I'm Having a Craving"
+- assertVisible: "You're stronger than this craving."
+- tapOn: "Craving Passed"
+- assertVisible: "Smoke-Free Time"

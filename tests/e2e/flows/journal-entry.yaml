@@ -1,0 +1,27 @@
+appId: com.yourcompany.quitsmokingcoach
+# Assumes onboarding has already been completed on this device/session.
+---
+- launchApp:
+    clearState: false
+- tapOn: "Journal"
+- tapOn:
+    id: "new-journal-entry"
+    optional: true
+- inputText: "Today's win"
+- tapOn: "How do you feel?"
+- inputText: "Made it through a stressful call without smoking."
+- tapOn: "Save Entry"
+- assertVisible: "Today's win"
+
+# Edit
+- tapOn: "Today's win"
+- inputText: " (edited)"
+- tapOn: "Save Entry"
+- assertVisible: "Today's win (edited)"
+
+# Delete
+- tapOn:
+    id: "delete-journal-entry"
+    optional: true
+- tapOn: "Delete"
+- assertNotVisible: "Today's win (edited)"
