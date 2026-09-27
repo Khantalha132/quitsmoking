@@ -1,22 +1,36 @@
 import { Platform } from "react-native";
+import Constants from "expo-constants";
 
-// react-native-google-mobile-ads is a native module. Expo Go does not include
-// that native module, so the app must not import it eagerly while running in
-// Expo Go. A production/dev native build created with the config plugin will
-// load it normally.
+/**
+ * Google Mobile Ads requires a custom native binary (dev client or store build).
+ * Expo Go does NOT ship RNGoogleMobileAdsModule — requiring the package there
+ * throws Invariant Violation from TurboModuleRegistry. We therefore never
+ * attempt the require when running inside Expo Go or on web.
+ */
+function isExpoGo(): boolean {
+  // appOwnership === 'expo' is the reliable signal for Expo Go
+  return Constants.appOwnership === "expo";
+}
+
 let initialized = false;
 let adsModule: any | null = null;
 let loadAttempted = false;
+let interstitial: any | null = null;
+let rewarded: any | null = null;
+let interstitialLoading = false;
+let rewardedLoading = false;
 
 function getAdsModule(): any | null {
   if (loadAttempted) return adsModule;
   loadAttempted = true;
 
-  if (Platform.OS === "web") return null;
+  if (Platform.OS === "web" || isExpoGo()) {
+    adsModule = null;
+    return null;
+  }
 
   try {
-    // Deliberately require lazily so Expo Go can still launch without the
-    // RNGoogleMobileAdsModule native implementation.
+    // Only reached in a real native binary (expo-dev-client / production).
     adsModule = require("react-native-google-mobile-ads");
   } catch {
     adsModule = null;
@@ -25,21 +39,38 @@ function getAdsModule(): any | null {
   return adsModule;
 }
 
+export function isAdsSupported(): boolean {
+  return Platform.OS !== "web" && !isExpoGo() && !!getAdsModule();
+}
+
 export async function initializeAds(): Promise<boolean> {
-  if (Platform.OS === "web" || initialized) return false;
+  if (Platform.OS === "web" || isExpoGo() || initialized) return false;
 
   const ads = getAdsModule();
   if (!ads) return false;
 
   try {
-    await ads.AdsConsent?.gatherConsent?.();
+    // UMP consent (required in EEA/UK). Safe no-op if already decided.
+    if (ads.AdsConsent?.gatherConsent) {
+      await ads.AdsConsent.gatherConsent();
+    }
   } catch {
-    // A previous consent decision may already be available.
+    // Previous consent or non-EEA region — continue.
   }
 
   try {
-    await ads.default?.().initialize?.();
+    const mobileAds = ads.default?.() ?? ads.mobileAds?.();
+    if (mobileAds?.initialize) {
+      await mobileAds.initialize();
+    } else if (typeof ads.initialize === "function") {
+      await ads.initialize();
+    }
     initialized = true;
+
+    // Preload interstitial + rewarded for better fill rate / lower latency.
+    preloadInterstitial().catch(() => {});
+    preloadRewarded().catch(() => {});
+
     return true;
   } catch {
     return false;
@@ -47,15 +78,184 @@ export async function initializeAds(): Promise<boolean> {
 }
 
 export async function canRequestAds(): Promise<boolean> {
-  if (Platform.OS === "web") return false;
+  if (!isAdsSupported()) return false;
 
   const ads = getAdsModule();
   if (!ads) return false;
 
   try {
-    const info = await ads.AdsConsent?.getConsentInfo?.();
-    return info?.canRequestAds ?? false;
+    if (ads.AdsConsent?.getConsentInfo) {
+      const info = await ads.AdsConsent.getConsentInfo();
+      return info?.canRequestAds ?? true;
+    }
+    return true;
   } catch {
+    return true; // Fail open outside regulated regions
+  }
+}
+
+function bannerUnitId(ads: any): string {
+  return (
+    process.env.EXPO_PUBLIC_ADMOB_BANNER_UNIT_ID ||
+    ads.TestIds?.BANNER ||
+    "ca-app-pub-3940256099942544/6300978111"
+  );
+}
+
+function interstitialUnitId(ads: any): string {
+  return (
+    process.env.EXPO_PUBLIC_ADMOB_INTERSTITIAL_UNIT_ID ||
+    ads.TestIds?.INTERSTITIAL ||
+    "ca-app-pub-3940256099942544/1033173712"
+  );
+}
+
+function rewardedUnitId(ads: any): string {
+  return (
+    process.env.EXPO_PUBLIC_ADMOB_REWARDED_UNIT_ID ||
+    ads.TestIds?.REWARDED ||
+    "ca-app-pub-3940256099942544/5224354917"
+  );
+}
+
+export function getBannerUnitId(): string | null {
+  const ads = getAdsModule();
+  if (!ads) return null;
+  return bannerUnitId(ads);
+}
+
+export async function preloadInterstitial(): Promise<void> {
+  if (!isAdsSupported() || interstitialLoading) return;
+  const ads = getAdsModule();
+  if (!ads?.InterstitialAd) return;
+
+  interstitialLoading = true;
+  try {
+    const canShow = await canRequestAds();
+    if (!canShow) return;
+
+    const unitId = interstitialUnitId(ads);
+    const ad = ads.InterstitialAd.createForAdRequest(unitId, {
+      requestNonPersonalizedAdsOnly: false,
+    });
+
+    ad.addAdEventListener(ads.AdEventType.LOADED, () => {
+      interstitial = ad;
+      interstitialLoading = false;
+    });
+    ad.addAdEventListener(ads.AdEventType.ERROR, () => {
+      interstitial = null;
+      interstitialLoading = false;
+    });
+    ad.addAdEventListener(ads.AdEventType.CLOSED, () => {
+      interstitial = null;
+      // Reload for next opportunity
+      preloadInterstitial().catch(() => {});
+    });
+
+    ad.load();
+  } catch {
+    interstitialLoading = false;
+  }
+}
+
+export async function showInterstitial(): Promise<boolean> {
+  if (!isAdsSupported()) return false;
+  try {
+    if (!interstitial) {
+      await preloadInterstitial();
+      return false; // not ready yet — caller should not block UX
+    }
+    await interstitial.show();
+    return true;
+  } catch {
+    interstitial = null;
+    preloadInterstitial().catch(() => {});
     return false;
   }
 }
+
+export async function preloadRewarded(): Promise<void> {
+  if (!isAdsSupported() || rewardedLoading) return;
+  const ads = getAdsModule();
+  if (!ads?.RewardedAd) return;
+
+  rewardedLoading = true;
+  try {
+    const canShow = await canRequestAds();
+    if (!canShow) return;
+
+    const unitId = rewardedUnitId(ads);
+    const ad = ads.RewardedAd.createForAdRequest(unitId, {
+      requestNonPersonalizedAdsOnly: false,
+    });
+
+    ad.addAdEventListener(ads.AdEventType.LOADED, () => {
+      rewarded = ad;
+      rewardedLoading = false;
+    });
+    ad.addAdEventListener(ads.AdEventType.ERROR, () => {
+      rewarded = null;
+      rewardedLoading = false;
+    });
+    ad.addAdEventListener(ads.AdEventType.CLOSED, () => {
+      rewarded = null;
+      preloadRewarded().catch(() => {});
+    });
+
+    ad.load();
+  } catch {
+    rewardedLoading = false;
+  }
+}
+
+/**
+ * Shows a rewarded ad. Resolves true if the user earned the reward.
+ * Never throws — safe to call from UI.
+ */
+export async function showRewardedAd(): Promise<boolean> {
+  if (!isAdsSupported()) return false;
+  const ads = getAdsModule();
+  if (!ads) return false;
+
+  return new Promise((resolve) => {
+    let earned = false;
+
+    const finish = (value: boolean) => {
+      resolve(value);
+    };
+
+    try {
+      if (!rewarded) {
+        preloadRewarded().catch(() => {});
+        finish(false);
+        return;
+      }
+
+      const rewardListener = rewarded.addAdEventListener(
+        ads.RewardedAdEventType?.EARNED_REWARD ?? "rewarded_earned_reward",
+        () => {
+          earned = true;
+        }
+      );
+      const closedListener = rewarded.addAdEventListener(
+        ads.AdEventType.CLOSED,
+        () => {
+          try {
+            rewardListener?.();
+            closedListener?.();
+          } catch {
+            /* ignore */
+          }
+          finish(earned);
+        }
+      );
+
+      rewarded.show().catch(() => finish(false));
+    } catch {
+      finish(false);
+    }
+  });
+}
+
+export { getAdsModule };

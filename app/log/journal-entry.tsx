@@ -16,6 +16,7 @@ import {
   updateJournalEntry,
 } from "../../src/services/database/journalRepository";
 import type { Mood } from "../../src/types/models";
+import { showInterstitial } from "../../src/services/ads/adMobService";
 
 const MOODS: { key: Mood; emoji: string }[] = [
   { key: "great", emoji: "😄" },
@@ -69,6 +70,11 @@ export default function JournalEntryScreen() {
         await createJournalEntry(user.id, { title: title || "Untitled", body, mood, tags });
       }
       showToast(id ? "Journal entry updated." : "Journal entry saved.");
+      // Light monetization: interstitial after a natural completion moment.
+      // Never shown to Premium users or during craving help flows.
+      if (!user.isPremium) {
+        showInterstitial().catch(() => {});
+      }
       router.back();
     } finally {
       setSubmitting(false);
