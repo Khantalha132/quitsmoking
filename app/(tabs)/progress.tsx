@@ -19,12 +19,14 @@ import { HEALTH_MILESTONES, getMilestoneProgress } from "../../src/constants/hea
 import { getAllAchievements } from "../../src/services/database/achievementsRepository";
 import {
   createSavingsGoal,
+  updateSavingsGoal,
   deleteSavingsGoal,
   getSavingsGoals,
   markGoalAchievedIfNeeded,
 } from "../../src/services/database/savingsGoalRepository";
 import { shareProgress } from "../../src/services/shareService";
 import type { Achievement, SavingsGoal } from "../../src/types/models";
+import { BannerAdSlot } from "../../src/components/ads/BannerAd";
 
 export default function ProgressScreen() {
   const { colors, radius, spacing } = useAppTheme();
@@ -38,6 +40,7 @@ export default function ProgressScreen() {
   const [goalTarget, setGoalTarget] = useState(0);
   const [savingGoal, setSavingGoal] = useState(false);
   const [deleteGoalId, setDeleteGoalId] = useState<string | null>(null);
+  const [editingGoalId, setEditingGoalId] = useState<string | null>(null);
 
   const loadGoals = useCallback(async () => {
     if (!user) return;
@@ -61,14 +64,37 @@ export default function ProgressScreen() {
     goals.forEach((g) => markGoalAchievedIfNeeded(g, stats.moneySaved.total));
   }, [goals, stats?.moneySaved.total, stats?.hasActivePlan]);
 
-  const handleAddGoal = async () => {
+  const openAddGoal = () => {
+    setEditingGoalId(null);
+    setGoalTitle("");
+    setGoalTarget(0);
+    setShowAddGoal(true);
+  };
+
+  const openEditGoal = (goal: SavingsGoal) => {
+    setEditingGoalId(goal.id);
+    setGoalTitle(goal.title);
+    setGoalTarget(goal.targetAmount);
+    setShowAddGoal(true);
+  };
+
+  const closeGoalForm = () => {
+    setShowAddGoal(false);
+    setEditingGoalId(null);
+    setGoalTitle("");
+    setGoalTarget(0);
+  };
+
+  const handleSaveGoal = async () => {
     if (!user || !goalTitle.trim() || goalTarget <= 0) return;
     setSavingGoal(true);
     try {
-      await createSavingsGoal(user.id, goalTitle.trim(), goalTarget);
-      setGoalTitle("");
-      setGoalTarget(0);
-      setShowAddGoal(false);
+      if (editingGoalId) {
+        await updateSavingsGoal(editingGoalId, goalTitle.trim(), goalTarget);
+      } else {
+        await createSavingsGoal(user.id, goalTitle.trim(), goalTarget);
+      }
+      closeGoalForm();
       await loadGoals();
       showToast("Savings goal saved.");
     } finally {
@@ -150,7 +176,7 @@ export default function ProgressScreen() {
             <Text variant="caption" color="secondary">
               Money Saved
             </Text>
-            <Text variant="h2">${stats.moneySaved.total.toFixed(2)}</Text>
+            <Text variant="h2">{`$${stats.moneySaved.total.toFixed(2)}`}</Text>
           </Card>
         </View>
 
@@ -159,9 +185,10 @@ export default function ProgressScreen() {
             <Text variant="h2">Savings Goals</Text>
             <Button
               label={showAddGoal ? "Cancel" : "+ Add Goal"}
-              variant="ghost"
+              variant={showAddGoal ? "secondary" : "primary"}
               fullWidth={false}
-              onPress={() => setShowAddGoal((v) => !v)}
+              onPress={showAddGoal ? closeGoalForm : openAddGoal}
+              style={{ minWidth: 116 }}
             />
           </View>
 
@@ -182,6 +209,8 @@ export default function ProgressScreen() {
                     paddingHorizontal: spacing.md,
                     paddingVertical: 12,
                     color: colors.textPrimary,
+                    borderWidth: 1,
+                    borderColor: colors.border,
                   }}
                 />
               </View>
@@ -192,8 +221,8 @@ export default function ProgressScreen() {
                 suffix="$"
               />
               <Button
-                label="Save Goal"
-                onPress={handleAddGoal}
+                label={editingGoalId ? "Save Changes" : "Save Goal"}
+                onPress={handleSaveGoal}
                 loading={savingGoal}
                 disabled={!goalTitle.trim() || goalTarget <= 0}
               />
@@ -215,11 +244,14 @@ export default function ProgressScreen() {
                   goal={g}
                   currentSaved={stats.moneySaved.total}
                   onDelete={() => setDeleteGoalId(g.id)}
+                  onEdit={() => openEditGoal(g)}
                 />
               ))}
             </View>
           )}
         </View>
+
+        <BannerAdSlot />
 
         <View>
           <Text variant="h2" style={{ marginBottom: spacing.sm }}>

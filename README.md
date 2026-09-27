@@ -2,7 +2,7 @@
 
 A free, offline-first Quit Smoking / Stop Smoking mobile app built with
 React Native, Expo, TypeScript, and Expo Router — one codebase for iOS
-and Android. Monetized via Google AdMob (integration pending — see
+and Android. Monetized via Google AdMob and a $5 lifetime Premium purchase (production credentials required — see
 `ADMOB_SETUP.md`).
 
 **This README is the starting point for the whole project.** Every

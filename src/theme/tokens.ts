@@ -60,22 +60,22 @@ export const lightColors = {
 };
 
 export const darkColors = {
-  background: palette.slate950,
-  surface: palette.slate900,
-  surfaceAlt: palette.slate800,
-  border: palette.slate700,
-  textPrimary: palette.slate50,
-  textSecondary: palette.slate400,
-  textTertiary: palette.slate500,
+  background: "#07110E",
+  surface: "#12211C",
+  surfaceAlt: "#1B2E27",
+  border: "#2A463C",
+  textPrimary: "#F4FBF7",
+  textSecondary: "#B7C9C0",
+  textTertiary: "#7F968C",
   primary: palette.emerald400,
   primaryMuted: "rgba(52, 211, 153, 0.16)",
   onPrimary: palette.slate950,
-  accent: palette.teal600,
+  accent: "#2DD4BF",
   danger: palette.coral400,
   dangerMuted: "rgba(251, 113, 133, 0.16)",
   warning: palette.amber400,
   success: palette.emerald400,
-  cardShadow: "rgba(0, 0, 0, 0.4)",
+  cardShadow: "rgba(0, 0, 0, 0.45)",
 };
 
 export const spacing = {

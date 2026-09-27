@@ -1,12 +1,16 @@
 import React, { useRef, useState } from "react";
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from "react-native";
 import { router } from "expo-router";
-import { Send, X } from "lucide-react-native";
+import { Crown, Send, X } from "lucide-react-native";
 import { Screen } from "../../src/components/ui/Screen";
 import { Text } from "../../src/components/ui/Text";
+import { Button } from "../../src/components/ui/Button";
+import { Card } from "../../src/components/ui/Card";
 import { useAppTheme } from "../../src/theme/ThemeProvider";
+import { useCurrentUser } from "../../src/hooks/useCurrentUser";
 import { askQuitCoach } from "../../src/services/ai/quitCoachService";
 import type { CoachMessage } from "../../src/services/ai/quitCoachService";
+import { PREMIUM_PRICE_USD } from "../../src/services/subscription/subscriptionService";
 
 interface DisplayMessage extends CoachMessage {
   id: string;
@@ -21,6 +25,7 @@ const WELCOME_MESSAGE: DisplayMessage = {
 
 export default function QuitCoachScreen() {
   const { colors, radius, spacing } = useAppTheme();
+  const { user } = useCurrentUser();
   const [messages, setMessages] = useState<DisplayMessage[]>([WELCOME_MESSAGE]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
@@ -45,6 +50,28 @@ export default function QuitCoachScreen() {
       requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
     }
   };
+
+  if (!user?.isPremium) {
+    return (
+      <Screen edges={["top", "bottom"]}>
+        <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
+          <Pressable onPress={() => router.back()} hitSlop={10}>
+            <X color={colors.textSecondary} size={24} />
+          </Pressable>
+        </View>
+        <Card style={{ alignItems: "center", gap: spacing.md, marginTop: spacing.xl }}>
+          <Crown size={40} color={colors.primary} />
+          <Text variant="h2" style={{ textAlign: "center" }}>
+            AI Quit Coach is Premium
+          </Text>
+          <Text color="secondary" style={{ textAlign: "center" }}>
+            Unlock the full coach, unlimited journal, and advanced analytics with a ${PREMIUM_PRICE_USD.toFixed(2)} one-time setup fee.
+          </Text>
+          <Button label={`Unlock Premium — $${PREMIUM_PRICE_USD.toFixed(2)}`} onPress={() => router.push("/premium")} />
+        </Card>
+      </Screen>
+    );
+  }
 
   return (
     <Screen scroll={false} edges={["top", "bottom"]}>

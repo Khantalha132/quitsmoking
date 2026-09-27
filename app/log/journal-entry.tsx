@@ -84,7 +84,23 @@ export default function JournalEntryScreen() {
   }
 
   return (
-    <Screen edges={["top", "bottom"]}>
+    <Screen
+      edges={["top", "bottom"]}
+      footer={
+        <View style={{ gap: spacing.sm }}>
+          <Button
+            label={id ? "Save Changes" : "Save Entry"}
+            onPress={handleSave}
+            loading={submitting}
+            disabled={!body.trim()}
+          />
+          {id ? (
+            <Button label="Delete Entry" variant="danger" onPress={() => setShowDeleteConfirm(true)} />
+          ) : null}
+          <Button label="Cancel" variant="secondary" onPress={() => router.back()} />
+        </View>
+      }
+    >
       <View style={{ gap: spacing.lg }}>
         <Text variant="h1">{id ? "Edit Entry" : "New Entry"}</Text>
 
@@ -98,6 +114,8 @@ export default function JournalEntryScreen() {
             fontWeight: "700",
             color: colors.textPrimary,
             paddingVertical: spacing.sm,
+            borderBottomWidth: 1,
+            borderBottomColor: colors.border,
           }}
         />
 
@@ -134,17 +152,14 @@ export default function JournalEntryScreen() {
             backgroundColor: colors.surfaceAlt,
             borderRadius: radius.md,
             padding: spacing.md,
-            minHeight: 220,
+            minHeight: 180,
             fontSize: 15,
             color: colors.textPrimary,
+            borderWidth: 1,
+            borderColor: colors.border,
           }}
         />
 
-        <View style={{ gap: spacing.md }}>
-          <Button label={id ? "Save Changes" : "Save Entry"} onPress={handleSave} loading={submitting} disabled={!body.trim()} />
-          {id && <Button label="Delete Entry" variant="danger" onPress={() => setShowDeleteConfirm(true)} />}
-          <Button label="Cancel" variant="secondary" onPress={() => router.back()} />
-        </View>
         <ConfirmDialog
           visible={showDeleteConfirm}
           title="Delete journal entry?"

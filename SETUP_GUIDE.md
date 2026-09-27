@@ -112,3 +112,8 @@ Once the app runs locally, proceed to:
 - `ADMOB_SETUP.md` to add monetization
 - `PRODUCTION_BUILD.md` to produce your first `.aab` for Google Play
 - `GOOGLE_PLAY_DEPLOYMENT.md` to publish
+
+
+### AdMob and Expo Go
+
+`react-native-google-mobile-ads` requires a native build. Expo Go does not contain the Google Mobile Ads native module, so ads are intentionally disabled when the app is opened in Expo Go. For real AdMob testing, build the app with the included Expo config plugin using an EAS development/preview build or a local native build.

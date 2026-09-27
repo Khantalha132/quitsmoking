@@ -9,6 +9,7 @@ import { useAppTheme } from "../../src/theme/ThemeProvider";
 import { useOnboardingData } from "../../src/features/onboarding/OnboardingContext";
 import { finalizeOnboarding } from "../../src/features/onboarding/finalizeOnboarding";
 import { useOnboardingStatus } from "../../src/hooks/useOnboardingStatus";
+import { authService } from "../../src/services/auth/authService";
 
 export default function AccountScreen() {
   const { colors, radius, spacing } = useAppTheme();
@@ -16,11 +17,15 @@ export default function AccountScreen() {
   const { markCompleted } = useOnboardingStatus();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [password, setPassword] = useState("");
 
   const complete = async () => {
     setSubmitting(true);
     setError(null);
     try {
+      if (data.email.trim() && password) {
+        await authService.signUpWithEmail({ email: data.email, password }, data.name);
+      }
       await finalizeOnboarding(data);
       await markCompleted();
       router.replace("/(tabs)/home");
@@ -74,6 +79,8 @@ export default function AccountScreen() {
             placeholder="Password"
             placeholderTextColor={colors.textTertiary}
             secureTextEntry
+            value={password}
+            onChangeText={setPassword}
             style={inputStyle}
             accessibilityLabel="Password"
           />
@@ -86,7 +93,7 @@ export default function AccountScreen() {
         ) : null}
 
         <View style={{ gap: spacing.md }}>
-          <Button label="Create Account & Finish" onPress={complete} loading={submitting} />
+          <Button label="Create Account & Finish" onPress={complete} loading={submitting} disabled={!!data.email.trim() && password.length < 8} />
           <Button
             label="Continue without account"
             variant="ghost"

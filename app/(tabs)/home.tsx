@@ -15,6 +15,7 @@ import { useCurrentUser } from "../../src/hooks/useCurrentUser";
 import { useDashboardStats } from "../../src/hooks/useDashboardStats";
 import { getSmokingProfile } from "../../src/services/database/smokingProfileRepository";
 import { getTodayMotivationalMessage } from "../../src/constants/content";
+import { BannerAdSlot } from "../../src/components/ads/BannerAd";
 
 export default function HomeScreen() {
   const { colors, spacing } = useAppTheme();
@@ -130,6 +131,8 @@ export default function HomeScreen() {
             "{message}"
           </Text>
         </Card>
+
+        <BannerAdSlot />
 
         <Button
           label="CRAVING NOW?"

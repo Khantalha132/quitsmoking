@@ -26,6 +26,8 @@ export function NumberField({ label, value, onChange, suffix, placeholder }: Num
           backgroundColor: colors.surfaceAlt,
           borderRadius: radius.md,
           paddingHorizontal: spacing.md,
+          borderWidth: 1,
+          borderColor: colors.border,
         }}
       >
         <TextInput

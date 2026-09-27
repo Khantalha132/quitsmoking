@@ -47,6 +47,18 @@ export async function getSavingsGoals(userId: string): Promise<SavingsGoal[]> {
   return rows.map(fromRow);
 }
 
+export async function updateSavingsGoal(
+  id: string,
+  title: string,
+  targetAmount: number
+): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    "UPDATE savings_goals SET title = ?, target_amount = ? WHERE id = ?;",
+    [title, targetAmount, id]
+  );
+}
+
 export async function markGoalAchievedIfNeeded(goal: SavingsGoal, currentSaved: number) {
   if (goal.achievedAt || currentSaved < goal.targetAmount) return;
   const db = await getDb();

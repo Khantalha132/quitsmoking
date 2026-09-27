@@ -15,11 +15,8 @@ export function Card({ style, padded = true, children, ...rest }: CardProps) {
           backgroundColor: colors.surface,
           borderRadius: radius.lg,
           padding: padded ? spacing.lg : 0,
-          shadowColor: colors.cardShadow,
-          shadowOpacity: 1,
-          shadowRadius: 12,
-          shadowOffset: { width: 0, height: 4 },
-          elevation: 2,
+          borderWidth: 1,
+          borderColor: colors.border,
         },
         style,
       ]}

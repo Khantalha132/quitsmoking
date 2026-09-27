@@ -8,10 +8,12 @@ import { View } from "react-native";
 import { ThemeProvider, useAppTheme } from "../src/theme/ThemeProvider";
 import { getDb } from "../src/services/database/client";
 import { ensureAchievementsSeeded } from "../src/services/database/achievementsRepository";
-import { getOrCreateLocalUser } from "../src/services/database/userRepository";
+import { getOrCreateLocalUser, updateUser } from "../src/services/database/userRepository";
+import { getPremiumState } from "../src/services/subscription/subscriptionService";
 import { isAppLockEnabled } from "../src/services/biometricAuthService";
 import { AppLockScreen } from "../src/components/ui/AppLockScreen";
 import { ToastProvider } from "../src/components/ui/Toast";
+import { initializeAds } from "../src/services/ads/adMobService";
 
 SplashScreen.preventAutoHideAsync().catch(() => {
   /* no-op: safe if already hidden */
@@ -47,6 +49,11 @@ function RootLayoutInner() {
           options={{ presentation: "modal", animation: "slide_from_bottom" }}
         />
         <Stack.Screen name="settings/index" />
+        <Stack.Screen name="auth-login" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
+        <Stack.Screen
+          name="premium"
+          options={{ presentation: "modal", animation: "slide_from_bottom" }}
+        />
       </Stack>
     </View>
   );
@@ -59,8 +66,13 @@ export default function RootLayout() {
   const bootstrap = useCallback(async () => {
     try {
       await getDb();
-      await getOrCreateLocalUser();
+      const user = await getOrCreateLocalUser();
+      const premium = await getPremiumState();
+      if (premium.isPremium !== user.isPremium) {
+        await updateUser(user.id, { isPremium: premium.isPremium });
+      }
       await ensureAchievementsSeeded();
+      await initializeAds();
       const lockEnabled = await isAppLockEnabled();
       setLocked(lockEnabled);
     } finally {

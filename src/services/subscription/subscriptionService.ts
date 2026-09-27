@@ -1,87 +1,109 @@
-import { getSetting, setSetting } from "../database/settingsRepository";
-import type { SubscriptionState } from "../../types/models";
+import { Platform } from 'react-native';
+import Purchases from 'react-native-purchases';
+import { getSetting, setSetting } from '../database/settingsRepository';
+import { getOrCreateLocalUser, updateUser } from '../database/userRepository';
+import type { SubscriptionState } from '../../types/models';
 
 export const PREMIUM_FEATURES = [
-  "advanced_analytics",
-  "ai_craving_coach",
-  "unlimited_journal",
-  "advanced_reports",
-  "cloud_sync",
-  "personalized_plans",
-  "advanced_achievements",
-  "custom_reminders",
+  'advanced_analytics', 'ai_craving_coach', 'unlimited_journal', 'advanced_reports',
+  'cloud_sync', 'personalized_plans', 'advanced_achievements', 'custom_reminders',
 ] as const;
-
 export type PremiumFeature = (typeof PREMIUM_FEATURES)[number];
-
 export const FREE_JOURNAL_ENTRY_LIMIT = 10;
-export const PREMIUM_PRODUCT_ID = "quit_smoking_premium_lifetime";
-export const PREMIUM_PRICE_USD = 4.99;
-export const PREMIUM_SETUP_FEE_LABEL = "$4.99 one-time setup fee";
+export const PREMIUM_PRODUCT_ID = 'quit_smoking_premium_lifetime';
+export const PREMIUM_PRICE_USD = 5;
+export const PREMIUM_SETUP_FEE_LABEL = '$5.00 one-time lifetime unlock — full Premium, no subscription';
+export const PREMIUM_ENTITLEMENT_ID = 'premium';
 
-/**
- * Billing-provider-agnostic subscription contract. Implement this against
- * RevenueCat (recommended) or another provider by calling their SDK inside
- * these methods — no payment credentials are hardcoded anywhere in the
- * app; the API key is supplied at runtime via app config / env, see
- * .env.example (EXPO_PUBLIC_REVENUECAT_API_KEY).
- */
+const STORAGE_KEY = 'qs.subscription.state';
+const RC_KEY = process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY || process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY || '';
+const IS_PRODUCTION = process.env.APP_ENV === 'production';
+
 export interface SubscriptionProvider {
   getState(): Promise<SubscriptionState>;
   purchase(productId: string): Promise<SubscriptionState>;
   restorePurchases(): Promise<SubscriptionState>;
 }
 
-const STORAGE_KEY = "qs.subscription.state";
+function stateFromActive(active: boolean): SubscriptionState {
+  return { isPremium: active, productId: active ? PREMIUM_PRODUCT_ID : null, expiresAt: null, willRenew: false };
+}
 
-/**
- * Local stub provider used until RevenueCat (or similar) is wired up.
- * Lets the app be built, run, and tested end-to-end with a working
- * premium/free gate today, and swapped for a real provider later without
- * touching any screen code — screens only ever call `subscriptionService`.
- */
-class LocalSubscriptionProvider implements SubscriptionProvider {
-  async getState(): Promise<SubscriptionState> {
-    const saved = await getSetting<SubscriptionState>(STORAGE_KEY);
-    return (
-      saved ?? {
-        isPremium: false,
-        productId: null,
-        expiresAt: null,
-        willRenew: false,
-      }
-    );
+class RevenueCatProvider implements SubscriptionProvider {
+  private configured = false;
+
+  private async configure() {
+    if (Platform.OS === 'web') throw new Error('In-app purchases are only available on Android/iOS.');
+    if (!RC_KEY) throw new Error('Premium billing is not configured yet. Add the RevenueCat public SDK key before publishing.');
+    if (!this.configured) {
+      await Purchases.configure({ apiKey: RC_KEY });
+      this.configured = true;
+    }
+    const user = await getOrCreateLocalUser();
+    try { await Purchases.logIn(user.id); } catch { /* anonymous RevenueCat user is still valid */ }
   }
 
+  async getState() {
+    await this.configure();
+    const info = await Purchases.getCustomerInfo();
+    const active = !!info.entitlements.active[PREMIUM_ENTITLEMENT_ID];
+    return stateFromActive(active);
+  }
+
+  async purchase(productId: string) {
+    await this.configure();
+    const offerings = await Purchases.getOfferings();
+    const offering = offerings.current;
+    if (!offering) throw new Error('Premium offering is not configured in RevenueCat.');
+    const pkg = offering.availablePackages.find((p) => p.product.identifier === productId);
+    if (!pkg) throw new Error(`RevenueCat product ${productId} is not attached to the current offering.`);
+    const result = await Purchases.purchasePackage(pkg);
+    const active = !!result.customerInfo.entitlements.active[PREMIUM_ENTITLEMENT_ID];
+    if (!active) throw new Error('Purchase completed but the Premium entitlement was not activated.');
+    return stateFromActive(true);
+  }
+
+  async restorePurchases() {
+    await this.configure();
+    const info = await Purchases.restorePurchases();
+    return stateFromActive(!!info.entitlements.active[PREMIUM_ENTITLEMENT_ID]);
+  }
+}
+
+class LocalPreviewProvider implements SubscriptionProvider {
+  async getState(): Promise<SubscriptionState> {
+    return (await getSetting<SubscriptionState>(STORAGE_KEY)) ?? { isPremium: false, productId: null, expiresAt: null, willRenew: false };
+  }
   async purchase(productId: string): Promise<SubscriptionState> {
-    // TODO(production): replace with Purchases.purchaseProduct(productId)
-    // from react-native-purchases (RevenueCat) once billing is configured.
-    const state: SubscriptionState = {
-      isPremium: true,
-      productId,
-      expiresAt: null,
-      willRenew: true,
-    };
+    if (IS_PRODUCTION) throw new Error('Real Google Play/App Store billing must be configured before production purchases are enabled.');
+    const state = { isPremium: true, productId, expiresAt: null, willRenew: false } satisfies SubscriptionState;
     await setSetting(STORAGE_KEY, state);
     return state;
   }
-
-  async restorePurchases(): Promise<SubscriptionState> {
-    return this.getState();
-  }
+  async restorePurchases() { return this.getState(); }
 }
 
-export const subscriptionService: SubscriptionProvider = new LocalSubscriptionProvider();
+export const subscriptionService: SubscriptionProvider = RC_KEY ? new RevenueCatProvider() : new LocalPreviewProvider();
 
-export async function getPremiumState(): Promise<SubscriptionState> {
-  return subscriptionService.getState();
+export async function getPremiumState() {
+  const state = await subscriptionService.getState();
+  const user = await getOrCreateLocalUser();
+  await updateUser(user.id, { isPremium: state.isPremium });
+  return state;
 }
 
-/** One-time lifetime unlock. The current provider persists the unlock locally.
- * Replace LocalSubscriptionProvider.purchase with Google Play/App Store billing
- * before publishing paid purchases; the product id and UI contract stay the same. */
-export async function unlockPremium(): Promise<SubscriptionState> {
-  return subscriptionService.purchase(PREMIUM_PRODUCT_ID);
+export async function unlockPremium() {
+  const state = await subscriptionService.purchase(PREMIUM_PRODUCT_ID);
+  const user = await getOrCreateLocalUser();
+  await updateUser(user.id, { isPremium: state.isPremium });
+  return state;
+}
+
+export async function restorePremium() {
+  const state = await subscriptionService.restorePurchases();
+  const user = await getOrCreateLocalUser();
+  await updateUser(user.id, { isPremium: state.isPremium });
+  return state;
 }
 
 export function isFeatureGated(feature: PremiumFeature, isPremium: boolean): boolean {

@@ -14,6 +14,7 @@ import {
   searchJournalEntries,
 } from "../../src/services/database/journalRepository";
 import type { JournalEntry } from "../../src/types/models";
+import { BannerAdSlot } from "../../src/components/ads/BannerAd";
 
 export default function JournalScreen() {
   const { colors, radius, spacing } = useAppTheme();
@@ -92,6 +93,8 @@ export default function JournalScreen() {
           />
         </View>
 
+        <BannerAdSlot />
+
         {entries.length === 0 ? (
           <Card>
             <Text variant="body" color="secondary">
@@ -140,12 +143,21 @@ export default function JournalScreen() {
                       )}
                     </View>
                     <Pressable
-                      onPress={() => handleDelete(entry)}
+                      onPress={(e) => {
+                        e.stopPropagation?.();
+                        handleDelete(entry);
+                      }}
                       accessibilityRole="button"
                       accessibilityLabel="Delete entry"
-                      hitSlop={8}
+                      style={{
+                        paddingHorizontal: 12,
+                        paddingVertical: 8,
+                        borderRadius: radius.md,
+                        backgroundColor: colors.dangerMuted,
+                        alignSelf: "flex-start",
+                      }}
                     >
-                      <Trash2 size={18} color={colors.textTertiary} />
+                      <Trash2 size={18} color={colors.danger} />
                     </Pressable>
                   </View>
                 </Card>

@@ -8,7 +8,7 @@ import { Card } from "../src/components/ui/Card";
 import { Button } from "../src/components/ui/Button";
 import { useAppTheme } from "../src/theme/ThemeProvider";
 import { useToast } from "../src/components/ui/Toast";
-import { getPremiumState, unlockPremium, PREMIUM_PRICE_USD, PREMIUM_SETUP_FEE_LABEL } from "../src/services/subscription/subscriptionService";
+import { getPremiumState, unlockPremium, restorePremium, PREMIUM_PRICE_USD, PREMIUM_SETUP_FEE_LABEL } from "../src/services/subscription/subscriptionService";
 import type { SubscriptionState } from "../src/types/models";
 
 const FEATURES = ["AI Quit Coach", "Advanced analytics & reports", "Unlimited journal", "Personalized quit plans", "Advanced achievements", "Custom reminders", "Cloud sync ready"];
@@ -25,7 +25,7 @@ export default function PremiumScreen() {
     catch { showToast("Premium unlock failed. Please try again.", "error"); }
     finally { setLoading(false); }
   };
-  const handleRestore = async () => { const next = await getPremiumState(); setState(next); showToast(next.isPremium ? "Premium access restored." : "No premium purchase found.", next.isPremium ? "success" : "info"); };
+  const handleRestore = async () => { try { const next = await restorePremium(); setState(next); showToast(next.isPremium ? "Premium access restored." : "No premium purchase found.", next.isPremium ? "success" : "info"); } catch (e) { showToast(e instanceof Error ? e.message : "Restore failed. Please try again.", "error"); } };
   return <Screen edges={["top","bottom"]}>
     <View style={{ gap: spacing.xl }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>

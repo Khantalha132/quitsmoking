@@ -1,14 +1,17 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { ChevronRight, Crown, Settings as SettingsIcon } from "lucide-react-native";
 import { Screen } from "../../src/components/ui/Screen";
 import { Text } from "../../src/components/ui/Text";
 import { Card } from "../../src/components/ui/Card";
+import { Button } from "../../src/components/ui/Button";
 import { useAppTheme } from "../../src/theme/ThemeProvider";
 import { useCurrentUser } from "../../src/hooks/useCurrentUser";
 import { getSmokingProfile } from "../../src/services/database/smokingProfileRepository";
 import { getActiveQuitPlan } from "../../src/services/database/quitPlanRepository";
+import { authService } from "../../src/services/auth/authService";
+import { useToast } from "../../src/components/ui/Toast";
 import { MOTIVATION_REASON_LABELS } from "../../src/constants/content";
 import type { SmokingProfile, QuitPlan } from "../../src/types/models";
 
@@ -40,9 +43,16 @@ function ProfileRow({ label, value, onPress }: { label: string; value: string; o
 
 export default function ProfileScreen() {
   const { colors, spacing } = useAppTheme();
-  const { user } = useCurrentUser();
+  const { user, reload } = useCurrentUser();
+  const { showToast } = useToast();
   const [profile, setProfile] = useState<SmokingProfile | null>(null);
   const [plan, setPlan] = useState<QuitPlan | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      reload();
+    }, [reload])
+  );
 
   useEffect(() => {
     if (!user) return;
@@ -77,6 +87,22 @@ export default function ProfileScreen() {
             </Text>
           </View>
         </View>
+
+        {user?.authProvider !== "email" ? (
+          <Pressable onPress={() => router.push("/auth-login" as any)}>
+            <Card style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
+              <View style={{ flex: 1 }}>
+                <Text variant="bodyMedium">Sign in to your account</Text>
+                <Text variant="caption" color="secondary">Securely access your local account on this device.</Text>
+              </View>
+              <ChevronRight size={18} color={colors.textTertiary} />
+            </Card>
+          </Pressable>
+        ) : null}
+
+        {user?.authProvider === "email" ? (
+          <Button label="Sign Out" variant="secondary" onPress={async () => { await authService.signOut(); await reload(); showToast("Signed out.", "info"); }} />
+        ) : null}
 
         {!user?.isPremium && (
           <Pressable onPress={() => router.push("/premium")}>
