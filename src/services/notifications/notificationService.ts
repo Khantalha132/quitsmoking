@@ -1,41 +1,27 @@
 import { Platform } from "react-native";
-import type * as NotificationsModule from "expo-notifications";
 import type { NotificationSetting } from "../../types/models";
+import { isExpoGo } from "../../utils/runtimeEnv";
 
 /**
- * Local notification scheduling (morning motivation, milestone alerts,
- * savings alerts, craving reminders) — no remote push involved anywhere
- * in this service. Still, `expo-notifications` itself throws
- * SYNCHRONOUSLY, at MODULE LOAD TIME, when run inside Expo Go on
- * Android (SDK 53+): its own build/DevicePushTokenAutoRegistration.fx.js
- * calls addPushTokenListener(...) unconditionally at the top level of
- * the package, which internally checks for Expo Go and throws. This
- * happens the instant the package is imported — before any code in
- * THIS file runs — so a try/catch around a function call here can
- * never catch it; only deferring the import itself can.
- *
- * The fix: never `import * as Notifications from "expo-notifications"`
- * statically (that line alone crashes the app on Android/Expo Go,
- * taking down onboarding and settings with it, since they're upstream
- * importers of this file). Instead, lazily `require(...)` it the first
- * time a notification function is actually called, inside a try/catch
- * that turns the throw into a normal "notifications unavailable"
- * fallback. A deferred `require()` inside a function — not an async
- * `import()` — is the pattern Metro/Hermes reliably supports for this;
- * async dynamic `import()` risks its own bundler edge cases here.
- * `import type` below is compile-time only and is erased entirely — it
- * never triggers the runtime side effect. A real development build or
- * production build does not hit this at all.
+ * expo-notifications removes remote push from Expo Go (SDK 53+).
+ * Never require the package in Expo Go.
  */
-let cachedModule: typeof NotificationsModule | null = null;
-let loadFailed = false;
 
-function getNotifications(): typeof NotificationsModule | null {
-  if (loadFailed) return null;
-  if (cachedModule) return cachedModule;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type NotificationsApi = any;
+
+let cachedModule: NotificationsApi | null | undefined;
+let loadAttempted = false;
+
+function getNotifications(): NotificationsApi | null {
+  if (isExpoGo()) return null;
+  if (loadAttempted) return cachedModule ?? null;
+  loadAttempted = true;
+
   try {
+    // Only reached outside Expo Go. Still wrap — some environments mis-detect.
     // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const mod: typeof NotificationsModule = require("expo-notifications");
+    const mod = require("expo-notifications");
     try {
       mod.setNotificationHandler({
         handleNotification: async () => ({
@@ -46,14 +32,19 @@ function getNotifications(): typeof NotificationsModule | null {
         }),
       });
     } catch {
-      // Non-fatal — handler setup failing doesn't mean scheduling will.
+      /* non-fatal */
     }
     cachedModule = mod;
     return mod;
   } catch {
-    loadFailed = true;
+    cachedModule = null;
     return null;
   }
+}
+
+/** True when local notifications can be scheduled (dev client / production). */
+export function areNotificationsAvailable(): boolean {
+  return getNotifications() != null;
 }
 
 const CATEGORY = {
@@ -82,112 +73,52 @@ export async function configureAndroidChannel(): Promise<void> {
   if (!Notifications) return;
   try {
     await Notifications.setNotificationChannelAsync("default", {
-      name: "Quit Smoking Reminders",
-      importance: Notifications.AndroidImportance.DEFAULT,
-      vibrationPattern: [0, 150, 100, 150],
+      name: "Default",
+      importance: Notifications.AndroidImportance?.DEFAULT ?? 3,
     });
   } catch {
-    // Non-fatal — reminders just won't have a configured channel.
+    /* ignore */
   }
 }
 
-/** Cancels every previously scheduled notification in each managed category. */
-async function cancelCategory(identifierPrefix: string) {
-  const Notifications = getNotifications();
-  if (!Notifications) return;
-  try {
-    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
-    const toCancel = scheduled.filter((n) => n.identifier.startsWith(identifierPrefix));
-    await Promise.all(toCancel.map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
-  } catch {
-    // Non-fatal.
-  }
+function parseTime(hhmm: string): { hour: number; minute: number } {
+  const [h, m] = hhmm.split(":").map((x: string) => parseInt(x, 10));
+  return { hour: h || 8, minute: m || 0 };
 }
 
-/** Schedules (or reschedules) the daily morning motivation notification. */
-export async function scheduleMorningMotivation(time: string, message: string): Promise<void> {
-  const Notifications = getNotifications();
-  if (!Notifications) return;
-  try {
-    await cancelCategory(CATEGORY.MORNING);
-    const [hour, minute] = time.split(":").map(Number);
-    await Notifications.scheduleNotificationAsync({
-      identifier: `${CATEGORY.MORNING}-daily`,
-      content: {
-        title: "Good morning ☀️",
-        body: message,
-      },
-      trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.DAILY,
-        hour,
-        minute,
-      },
-    });
-  } catch {
-    // Non-fatal — see file header note on Expo Go/Android.
-  }
-}
-
-export async function scheduleMilestoneAlert(title: string, body: string, fireDate: Date) {
-  const Notifications = getNotifications();
-  if (!Notifications) return;
-  try {
-    await Notifications.scheduleNotificationAsync({
-      identifier: `${CATEGORY.MILESTONE}-${fireDate.getTime()}`,
-      content: { title, body },
-      trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.DATE,
-        date: fireDate,
-      },
-    });
-  } catch {
-    // Non-fatal.
-  }
-}
-
-export async function sendImmediateSavingsAlert(amountFormatted: string) {
-  const Notifications = getNotifications();
-  if (!Notifications) return;
-  try {
-    await Notifications.scheduleNotificationAsync({
-      identifier: `${CATEGORY.SAVINGS}-${Date.now()}`,
-      content: {
-        title: "Savings milestone 💰",
-        body: `You've saved ${amountFormatted} by not smoking.`,
-      },
-      trigger: null,
-    });
-  } catch {
-    // Non-fatal.
-  }
-}
-
-/**
- * Applies a full NotificationSetting: enables/disables and reschedules
- * each managed notification category to match the user's preferences.
- */
 export async function applyNotificationSettings(
   settings: NotificationSetting,
-  morningMessage: string
+  morningBody: string
 ): Promise<void> {
-  const granted = await requestNotificationPermissions();
-  if (!granted) return;
-  await configureAndroidChannel();
+  const Notifications = getNotifications();
+  if (!Notifications) return;
 
-  if (settings.morningMotivationEnabled) {
-    await scheduleMorningMotivation(settings.morningMotivationTime, morningMessage);
-  } else {
-    await cancelCategory(CATEGORY.MORNING);
-  }
+  try {
+    await configureAndroidChannel();
+    const granted = await requestNotificationPermissions();
+    if (!granted) return;
 
-  if (!settings.cravingReminderEnabled) {
-    await cancelCategory(CATEGORY.CRAVING);
-  }
-  if (!settings.milestoneAlertsEnabled) {
-    await cancelCategory(CATEGORY.MILESTONE);
-  }
-  if (!settings.savingsAlertsEnabled) {
-    await cancelCategory(CATEGORY.SAVINGS);
+    await Notifications.cancelAllScheduledNotificationsAsync();
+
+    if (settings.morningMotivationEnabled) {
+      const { hour, minute } = parseTime(settings.morningMotivationTime || "08:00");
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: "Your smoke-free day starts now",
+          body: morningBody,
+          categoryIdentifier: CATEGORY.MORNING,
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes?.DAILY ?? "daily",
+          hour,
+          minute,
+        },
+      });
+    }
+
+    // Other categories can be extended similarly when product needs them.
+  } catch {
+    /* Expo Go / permission / OEM quirks — never crash the app */
   }
 }
 
@@ -197,6 +128,6 @@ export async function cancelAllNotifications(): Promise<void> {
   try {
     await Notifications.cancelAllScheduledNotificationsAsync();
   } catch {
-    // Non-fatal.
+    /* ignore */
   }
 }

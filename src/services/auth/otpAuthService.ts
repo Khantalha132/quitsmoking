@@ -10,7 +10,6 @@ import {
 } from "../secureStore";
 import { getOrCreateLocalUser, updateUser } from "../database/userRepository";
 import type { User } from "../../types/models";
-import { getAccessToken } from "./sessionService";
 
 const BASE = (process.env.EXPO_PUBLIC_AUTH_API_BASE_URL || "").replace(/\/$/, "");
 
@@ -149,7 +148,31 @@ export async function verifyOtp(
 }
 
 export async function refreshSession(): Promise<string | null> {
-  return getAccessToken({ forceRefresh: true });
+  const existing = await getAuthToken();
+  if (!existing || !BASE) return null;
+  try {
+    const res = await fetch(`${BASE}/auth/session/refresh`, {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${existing}`,
+      },
+    });
+    if (res.status === 401) {
+      await clearAuthTokens();
+      return null;
+    }
+    if (!res.ok) return null;
+    const data = (await res.json()) as { token?: string; phone?: string };
+    if (!data.token) return null;
+    await saveAuthToken(data.token, {
+      provider: "twilio_jwt",
+      subject: data.phone ?? null,
+    });
+    return data.token;
+  } catch {
+    return null;
+  }
 }
 
 export async function signOutOtp(): Promise<void> {

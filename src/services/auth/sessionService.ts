@@ -13,9 +13,18 @@ import {
   saveAuthToken,
   type StoredTokenMeta,
 } from "../secureStore";
-import { isOtpAuthConfigured, OtpAuthError } from "./otpAuthService";
-
 const BASE = (process.env.EXPO_PUBLIC_AUTH_API_BASE_URL || "").replace(/\/$/, "");
+
+function isAuthApiConfigured(): boolean {
+  return BASE.length > 0;
+}
+
+class SessionError extends Error {
+  constructor(message: string, public status?: number) {
+    super(message);
+    this.name = "SessionError";
+  }
+}
 
 export interface SessionSnapshot {
   hasToken: boolean;
@@ -75,7 +84,7 @@ export async function getAccessToken(options?: {
 }
 
 async function tryRefresh(currentToken: string): Promise<string | null> {
-  if (!BASE || !isOtpAuthConfigured()) return null;
+  if (!BASE || !isAuthApiConfigured()) return null;
   try {
     const res = await fetch(`${BASE}/auth/session/refresh`, {
       method: "POST",
@@ -118,7 +127,7 @@ export async function endSession(): Promise<void> {
 export async function assertAuthenticated(): Promise<string> {
   const token = await getAccessToken();
   if (!token) {
-    throw new OtpAuthError("Your session has expired. Please sign in again.", 401);
+    throw new SessionError("Your session has expired. Please sign in again.", 401);
   }
   return token;
 }

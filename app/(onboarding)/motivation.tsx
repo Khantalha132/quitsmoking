@@ -5,75 +5,83 @@ import { Screen } from "../../src/components/ui/Screen";
 import { Text } from "../../src/components/ui/Text";
 import { Button } from "../../src/components/ui/Button";
 import { Chip } from "../../src/components/ui/Chip";
-import { StepDots } from "../../src/components/ui/StepDots";
+import { OnboardingHeader } from "../../src/components/ui/OnboardingHeader";
 import { useAppTheme } from "../../src/theme/ThemeProvider";
 import { useOnboardingData } from "../../src/features/onboarding/OnboardingContext";
-import { MOTIVATION_REASON_LABELS } from "../../src/constants/content";
+import { MOTIVATION_LABELS } from "../../src/constants/content";
 import type { MotivationReason } from "../../src/types/models";
 
-const OPTIONS = Object.entries(MOTIVATION_REASON_LABELS) as [MotivationReason, string][];
+const REASONS = Object.entries(MOTIVATION_LABELS) as [MotivationReason, string][];
 
 export default function MotivationScreen() {
   const { colors, radius, spacing } = useAppTheme();
   const { data, update } = useOnboardingData();
 
-  const toggle = (key: MotivationReason) => {
-    const has = data.motivations.includes(key);
-    update({
-      motivations: has
-        ? data.motivations.filter((m) => m !== key)
-        : [...data.motivations, key],
-    });
-  };
+  const canNext = data.motivations.length > 0;
 
   return (
-    <Screen edges={["top", "bottom"]}>
-      <View style={{ gap: spacing.xl }}>
-        <StepDots total={5} current={2} />
+    <Screen
+      edges={["top", "bottom"]}
+      footer={
         <View style={{ gap: spacing.sm }}>
-          <Text variant="h1">Why do you want to quit?</Text>
-          <Text variant="body" color="secondary">
-            Select everything that applies — your reasons will show up when you need a reminder most.
-          </Text>
+          <Button
+            label="Next"
+            onPress={() => router.push("/(onboarding)/quit-date")}
+            disabled={!canNext}
+          />
+          <Button
+            label="Back"
+            variant="secondary"
+            onPress={() => router.back()}
+          />
         </View>
+      }
+    >
+      <View style={{ gap: spacing.xl }}>
+        <OnboardingHeader
+          stepIndex={1}
+          title="Why are you quitting?"
+          subtitle="Your reasons stay visible when cravings hit."
+          onBack={() => router.back()}
+        />
 
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-          {OPTIONS.map(([key, label]) => (
+          {REASONS.map(([key, label]) => (
             <Chip
               key={key}
               label={label}
               selected={data.motivations.includes(key)}
-              onPress={() => toggle(key)}
+              onPress={() => {
+                const has = data.motivations.includes(key);
+                update({
+                  motivations: has
+                    ? data.motivations.filter((m) => m !== key)
+                    : [...data.motivations, key],
+                });
+              }}
             />
           ))}
         </View>
 
         <View style={{ gap: spacing.sm }}>
-          <Text variant="bodyMedium" color="secondary">
-            Set a daily motivation goal (optional)
-          </Text>
+          <Text variant="bodyMedium">Daily intention (optional)</Text>
           <TextInput
-            value={data.dailyMotivationGoal}
+            value={data.dailyMotivationGoal ?? ""}
             onChangeText={(v) => update({ dailyMotivationGoal: v })}
-            placeholder="e.g. Stay smoke-free for my kids"
+            placeholder="e.g. Stay smoke-free for my kids today"
             placeholderTextColor={colors.textTertiary}
-            maxLength={120}
             style={{
               backgroundColor: colors.surfaceAlt,
               borderRadius: radius.md,
               paddingHorizontal: spacing.md,
               paddingVertical: 14,
-              fontSize: 15,
+              fontSize: 16,
               color: colors.textPrimary,
+              borderWidth: 1,
+              borderColor: colors.border,
             }}
           />
         </View>
-
-        <Button
-          label="Continue"
-          onPress={() => router.push("/(onboarding)/quit-date")}
-          disabled={data.motivations.length === 0}
-        />
       </View>
     </Screen>
   );

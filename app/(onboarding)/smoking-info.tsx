@@ -6,7 +6,7 @@ import { Text } from "../../src/components/ui/Text";
 import { Button } from "../../src/components/ui/Button";
 import { NumberField } from "../../src/components/ui/NumberField";
 import { Chip } from "../../src/components/ui/Chip";
-import { StepDots } from "../../src/components/ui/StepDots";
+import { OnboardingHeader } from "../../src/components/ui/OnboardingHeader";
 import { useAppTheme } from "../../src/theme/ThemeProvider";
 import { useOnboardingData } from "../../src/features/onboarding/OnboardingContext";
 import { TRIGGER_LABELS } from "../../src/constants/content";
@@ -24,50 +24,69 @@ export default function SmokingInfoScreen() {
   const { spacing } = useAppTheme();
   const { data, update } = useOnboardingData();
 
+  const canNext =
+    data.cigarettesPerDay > 0 && data.packCost > 0 && data.cigarettesPerPack > 0;
+
   return (
-    <Screen edges={["top", "bottom"]}>
-      <View style={{ gap: spacing.xl }}>
-        <StepDots total={5} current={1} />
+    <Screen
+      edges={["top", "bottom"]}
+      footer={
         <View style={{ gap: spacing.sm }}>
-          <Text variant="h1">Tell us about your smoking habits</Text>
-          <Text variant="body" color="secondary">
-            This helps us calculate accurate savings and progress for you.
-          </Text>
+          <Button
+            label="Next"
+            onPress={() => router.push("/(onboarding)/motivation")}
+            disabled={!canNext}
+          />
+          <Button
+            label="Back"
+            variant="secondary"
+            onPress={() => router.replace("/(onboarding)/welcome")}
+          />
         </View>
+      }
+    >
+      <View style={{ gap: spacing.xl }}>
+        <OnboardingHeader
+          stepIndex={0}
+          title="Your smoking habits"
+          subtitle="We use this to calculate savings and progress accurately."
+          onBack={() => router.replace("/(onboarding)/welcome")}
+        />
 
         <NumberField
-          label="How many cigarettes do you smoke per day?"
+          label="Cigarettes per day"
           value={data.cigarettesPerDay}
           onChange={(v) => update({ cigarettesPerDay: v })}
           suffix="/ day"
         />
         <NumberField
-          label="How much does one pack cost?"
+          label="Cost of one pack"
           value={data.packCost}
           onChange={(v) => update({ packCost: v })}
           suffix="$"
         />
         <NumberField
-          label="How many cigarettes are in your pack?"
+          label="Cigarettes per pack"
           value={data.cigarettesPerPack}
           onChange={(v) => update({ cigarettesPerPack: v })}
         />
         <NumberField
-          label="How long have you been smoking?"
+          label="Years smoking"
           value={data.smokingYears}
           onChange={(v) => update({ smokingYears: v })}
           suffix="years"
         />
         <NumberField
-          label="How many times have you tried to quit before?"
+          label="Previous quit attempts"
           value={data.previousQuitAttempts}
           onChange={(v) => update({ previousQuitAttempts: v })}
           placeholder="0"
         />
 
         <View style={{ gap: spacing.sm }}>
-          <Text variant="bodyMedium" color="secondary">
-            What usually triggers your cravings? Select all that apply.
+          <Text variant="bodyMedium">What triggers your cravings?</Text>
+          <Text variant="caption" color="secondary">
+            Select all that apply
           </Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
             {TRIGGER_OPTIONS.map(([key, label]) => (
@@ -89,9 +108,7 @@ export default function SmokingInfoScreen() {
         </View>
 
         <View style={{ gap: spacing.sm }}>
-          <Text variant="bodyMedium" color="secondary">
-            What is your preferred quit method?
-          </Text>
+          <Text variant="bodyMedium">Preferred quit method</Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
             {QUIT_METHODS.map((m) => (
               <Chip
@@ -103,12 +120,6 @@ export default function SmokingInfoScreen() {
             ))}
           </View>
         </View>
-
-        <Button
-          label="Continue"
-          onPress={() => router.push("/(onboarding)/motivation")}
-          disabled={data.cigarettesPerDay <= 0 || data.packCost <= 0 || data.cigarettesPerPack <= 0}
-        />
       </View>
     </Screen>
   );

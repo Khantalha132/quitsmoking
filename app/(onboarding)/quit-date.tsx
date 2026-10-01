@@ -6,7 +6,7 @@ import { Screen } from "../../src/components/ui/Screen";
 import { Text } from "../../src/components/ui/Text";
 import { Button } from "../../src/components/ui/Button";
 import { Card } from "../../src/components/ui/Card";
-import { StepDots } from "../../src/components/ui/StepDots";
+import { OnboardingHeader } from "../../src/components/ui/OnboardingHeader";
 import { useAppTheme } from "../../src/theme/ThemeProvider";
 import { useOnboardingData } from "../../src/features/onboarding/OnboardingContext";
 
@@ -23,32 +23,46 @@ export default function QuitDateScreen() {
     update({ quitDate: new Date().toISOString() });
   };
 
-  const handlePickDate = (_event: unknown, date?: Date) => {
-    setShowPicker(Platform.OS === "ios");
+  const onPickerChange = (event: { type?: string }, date?: Date) => {
+    // Android closes the dialog after one event
+    if (Platform.OS === "android") {
+      setShowPicker(false);
+      if (event?.type === "dismissed") return;
+    }
     if (date) {
       update({ quitDate: date.toISOString() });
     }
   };
 
   return (
-    <Screen edges={["top", "bottom"]}>
-      <View style={{ gap: spacing.xl }}>
-        <StepDots total={5} current={3} />
+    <Screen
+      edges={["top", "bottom"]}
+      footer={
         <View style={{ gap: spacing.sm }}>
-          <Text variant="h1">When do you want to quit?</Text>
-          <Text variant="body" color="secondary">
-            Your smoke-free clock starts counting from this moment.
-          </Text>
+          <Button
+            label="Next"
+            onPress={() => router.push("/(onboarding)/account")}
+          />
+          <Button label="Back" variant="secondary" onPress={() => router.back()} />
         </View>
+      }
+    >
+      <View style={{ gap: spacing.xl }}>
+        <OnboardingHeader
+          stepIndex={2}
+          title="When do you want to quit?"
+          subtitle="Your smoke-free clock starts from this moment."
+          onBack={() => router.back()}
+        />
 
         <View style={{ gap: spacing.md }}>
           <Button
-            label="Quit Today"
+            label="Quit today"
             variant={mode === "today" ? "primary" : "secondary"}
             onPress={handleQuitToday}
           />
           <Button
-            label="Choose a Date"
+            label="Choose a date"
             variant={mode === "future" ? "primary" : "secondary"}
             onPress={() => {
               setMode("future");
@@ -58,8 +72,8 @@ export default function QuitDateScreen() {
         </View>
 
         {mode === "future" && (
-          <Card>
-            <Text variant="bodyMedium" style={{ marginBottom: spacing.sm }}>
+          <Card style={{ gap: spacing.sm }}>
+            <Text variant="caption" color="secondary">
               Selected quit date
             </Text>
             <Text variant="h2">
@@ -72,9 +86,8 @@ export default function QuitDateScreen() {
             </Text>
             {Platform.OS === "android" && (
               <Button
-                label="Change Date"
+                label="Change date"
                 variant="ghost"
-                style={{ marginTop: spacing.md }}
                 onPress={() => setShowPicker(true)}
               />
             )}
@@ -85,12 +98,11 @@ export default function QuitDateScreen() {
           <DateTimePicker
             value={selectedDate}
             mode="date"
+            display={Platform.OS === "ios" ? "spinner" : "default"}
             minimumDate={new Date()}
-            onChange={handlePickDate}
+            onChange={onPickerChange}
           />
         )}
-
-        <Button label="Continue" onPress={() => router.push("/(onboarding)/account")} />
       </View>
     </Screen>
   );
