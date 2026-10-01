@@ -7,7 +7,7 @@ if (isProduction && androidAdMobAppId === 'ca-app-pub-3940256099942544~334751171
   throw new Error('Production build blocked: set EXPO_PUBLIC_ADMOB_ANDROID_APP_ID to your real AdMob App ID.');
 }
 if (isProduction && !revenueCatKey) {
-  throw new Error('Production build blocked: set EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY so the $5 Premium purchase is real.');
+  throw new Error('Production build blocked: set EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY so the $4.99 Premium purchase is real.');
 }
 
 module.exports = {

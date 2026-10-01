@@ -38,7 +38,8 @@ export interface User {
   id: string;
   name: string | null;
   email: string | null;
-  authProvider: "none" | "email" | "google" | "apple";
+  authProvider: "none" | "email" | "phone" | "google" | "apple";
+  phone: string | null;
   createdAt: string; // ISO date
   isPremium: boolean;
 }
@@ -143,6 +144,35 @@ export interface NotificationSetting {
   savingsAlertsEnabled: boolean;
 }
 
+export type GoalType =
+  | "quit_completely"
+  | "reduce_cigarettes"
+  | "money_saved"
+  | "smoke_free_days"
+  | "cigarettes_avoided"
+  | "custom";
+
+export type GoalStatus = "active" | "paused" | "completed" | "cancelled";
+
+/** Unified goal model — money, streak, cigarette, or custom targets. */
+export interface UserGoal {
+  id: string;
+  userId: string;
+  type: GoalType;
+  title: string;
+  /** Numeric target ($, days, cigarettes, etc depending on type) */
+  targetValue: number;
+  /** Optional target date ISO */
+  targetDate: string | null;
+  status: GoalStatus;
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+  /** Optional reminder time "HH:mm" */
+  reminderTime: string | null;
+}
+
+/** @deprecated Prefer UserGoal — kept for migration compatibility */
 export interface SavingsGoal {
   id: string;
   userId: string;

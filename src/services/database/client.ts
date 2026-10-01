@@ -16,7 +16,7 @@ export async function getDb(): Promise<SQLite.SQLiteDatabase> {
   return dbInstance;
 }
 
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 
 interface TableInfoRow {
   name: string;
@@ -68,6 +68,7 @@ async function createSchema(db: SQLite.SQLiteDatabase): Promise<void> {
       id TEXT PRIMARY KEY NOT NULL,
       name TEXT,
       email TEXT,
+      phone TEXT,
       auth_provider TEXT NOT NULL DEFAULT 'none',
       created_at TEXT NOT NULL,
       is_premium INTEGER NOT NULL DEFAULT 0
@@ -176,6 +177,21 @@ async function createSchema(db: SQLite.SQLiteDatabase): Promise<void> {
       FOREIGN KEY (user_id) REFERENCES users(id)
     );
 
+    CREATE TABLE IF NOT EXISTS user_goals (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL,
+      type TEXT NOT NULL,
+      title TEXT NOT NULL,
+      target_value REAL NOT NULL,
+      target_date TEXT,
+      status TEXT NOT NULL DEFAULT 'active',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      completed_at TEXT,
+      reminder_time TEXT,
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    );
+
     CREATE TABLE IF NOT EXISTS key_value_settings (
       key TEXT PRIMARY KEY NOT NULL,
       value TEXT NOT NULL
@@ -239,6 +255,50 @@ async function migrate(db: SQLite.SQLiteDatabase) {
     await setUserVersion(db, 4);
   }
 
+  if (currentVersion < 5) {
+    await addColumnIfMissing(db, "users", "phone", "TEXT");
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS user_goals (
+        id TEXT PRIMARY KEY NOT NULL,
+        user_id TEXT NOT NULL,
+        type TEXT NOT NULL,
+        title TEXT NOT NULL,
+        target_value REAL NOT NULL,
+        target_date TEXT,
+        status TEXT NOT NULL DEFAULT 'active',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        completed_at TEXT,
+        reminder_time TEXT,
+        FOREIGN KEY (user_id) REFERENCES users(id)
+      );
+    `);
+    // Migrate existing savings_goals into user_goals
+    try {
+      const rows = await db.getAllAsync<{
+        id: string; user_id: string; title: string; target_amount: number; created_at: string; achieved_at: string | null;
+      }>("SELECT * FROM savings_goals;");
+      for (const r of rows) {
+        await db.runAsync(
+          `INSERT OR IGNORE INTO user_goals
+            (id, user_id, type, title, target_value, target_date, status, created_at, updated_at, completed_at, reminder_time)
+           VALUES (?, ?, 'money_saved', ?, ?, NULL, ?, ?, ?, ?, NULL);`,
+          [
+            r.id,
+            r.user_id,
+            r.title,
+            r.target_amount,
+            r.achieved_at ? "completed" : "active",
+            r.created_at,
+            r.created_at,
+            r.achieved_at,
+          ]
+        );
+      }
+    } catch { /* savings_goals may be empty */ }
+    await setUserVersion(db, 5);
+  }
+
   // Catch-up: DBs that already report version 4 but were created before
   // these columns existed, or crashed between ALTER and user_version.
   await addColumnIfMissing(
@@ -268,6 +328,7 @@ const CHILD_TABLES = [
   "journal_entries",
   "notification_settings",
   "savings_goals",
+  "user_goals",
   "quit_plans",
   "smoking_profiles",
   "achievements",

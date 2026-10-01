@@ -5,23 +5,25 @@ import { Screen } from "../../src/components/ui/Screen";
 import { Text } from "../../src/components/ui/Text";
 import { Button } from "../../src/components/ui/Button";
 import { useAppTheme } from "../../src/theme/ThemeProvider";
-import { useOnboardingStatus } from "../../src/hooks/useOnboardingStatus";
 
+/**
+ * First-launch entry. Never marks onboarding complete from here —
+ * existing users go to a real login screen; new users start the plan wizard.
+ */
 export default function WelcomeScreen() {
   const { colors, spacing } = useAppTheme();
-  const { markCompleted } = useOnboardingStatus();
-
-  const handleHaveAccount = async () => {
-    // Existing-account users skip straight to the app; sign-in itself is
-    // optional and handled from Profile. See PRD: never force registration.
-    await markCompleted();
-    router.replace("/(tabs)/home");
-  };
 
   return (
     <Screen scroll={false} edges={["top", "bottom"]}>
       <View style={{ flex: 1, justifyContent: "space-between" }}>
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.xl }}>
+        <View
+          style={{
+            flex: 1,
+            alignItems: "center",
+            justifyContent: "center",
+            gap: spacing.xl,
+          }}
+        >
           <View
             style={{
               width: 96,
@@ -37,14 +39,35 @@ export default function WelcomeScreen() {
           <Text variant="display" style={{ textAlign: "center" }}>
             Your journey to a{"\n"}smoke-free life starts today.
           </Text>
-          <Text variant="body" color="secondary" style={{ textAlign: "center", paddingHorizontal: spacing.lg }}>
-            Track your progress, celebrate every milestone, and get support exactly when you need it.
+          <Text
+            variant="body"
+            color="secondary"
+            style={{ textAlign: "center", paddingHorizontal: spacing.lg }}
+          >
+            Track progress, resist cravings, save money, and reach milestones —
+            with a plan built around you.
           </Text>
         </View>
 
         <View style={{ gap: spacing.md }}>
-          <Button label="Get Started" onPress={() => router.push("/(onboarding)/smoking-info")} />
-          <Button label="I already have an account" variant="ghost" onPress={handleHaveAccount} />
+          <Button
+            label="Get Started"
+            onPress={() => router.push("/(onboarding)/smoking-info")}
+            accessibilityHint="Begin creating your quit plan"
+          />
+          <Button
+            label="Log In"
+            variant="secondary"
+            onPress={() => router.push("/auth-login")}
+            accessibilityHint="Sign in to an existing account on this device"
+          />
+          <Text
+            variant="caption"
+            color="tertiary"
+            style={{ textAlign: "center", marginTop: spacing.xs }}
+          >
+            Free to use. Optional Premium removes ads and unlocks advanced tools.
+          </Text>
         </View>
       </View>
     </Screen>

@@ -22,10 +22,13 @@ import { buildDataExport } from "../../src/services/export/dataExportService";
 import { deleteAllUserData } from "../../src/services/database/userRepository";
 import { resetDatabase } from "../../src/services/database/client";
 import {
-  isAppLockEnabled,
-  isBiometricHardwareAvailable,
-  setAppLockEnabled,
   authenticateWithBiometrics,
+  confirmSensitiveAction,
+  getAppLockGraceSeconds,
+  getBiometricCapability,
+  isAppLockEnabled,
+  setAppLockEnabled,
+  setAppLockGraceSeconds,
 } from "../../src/services/biometricAuthService";
 import type { NotificationSetting, Theme } from "../../src/types/models";
 
@@ -50,11 +53,16 @@ export default function SettingsScreen() {
   const [exporting, setExporting] = useState(false);
   const [appLockEnabled, setAppLockEnabledState] = useState(false);
   const [biometricsAvailable, setBiometricsAvailable] = useState(true);
+  const [biometricLabel, setBiometricLabel] = useState("Biometrics");
+  const [lockGrace, setLockGrace] = useState(0);
 
   useEffect(() => {
     (async () => {
       setAppLockEnabledState(await isAppLockEnabled());
-      setBiometricsAvailable(await isBiometricHardwareAvailable());
+      const cap = await getBiometricCapability();
+      setBiometricsAvailable(cap.canAuthenticate);
+      setBiometricLabel(cap.methodLabel);
+      setLockGrace(await getAppLockGraceSeconds());
     })();
   }, []);
 
@@ -93,6 +101,10 @@ export default function SettingsScreen() {
 
   const handleExport = async () => {
     if (!user) return;
+    const allowed = await confirmSensitiveAction({
+      promptMessage: "Confirm data export",
+    });
+    if (!allowed) return;
     setExporting(true);
     try {
       const data = await buildDataExport(user);
@@ -138,6 +150,11 @@ export default function SettingsScreen() {
           text: "Delete Everything",
           style: "destructive",
           onPress: async () => {
+            const ok = await confirmSensitiveAction({
+              promptMessage: "Confirm account deletion",
+              force: true,
+            });
+            if (!ok) return;
             await deleteAllUserData();
             router.replace("/(onboarding)/welcome");
           },
@@ -193,17 +210,41 @@ export default function SettingsScreen() {
         )}
 
         <Card>
-          <SectionTitle>Privacy</SectionTitle>
+          <SectionTitle>Privacy & security</SectionTitle>
           <ToggleRow
             label="App Lock"
             description={
               biometricsAvailable
-                ? "Require Face ID / Touch ID to open the app"
-                : "Your device doesn't have biometrics set up"
+                ? `Require ${biometricLabel} (or device PIN) to open the app`
+                : "Set up a screen lock or biometrics in system Settings first"
             }
             value={appLockEnabled}
             onValueChange={handleToggleAppLock}
           />
+          {appLockEnabled ? (
+            <View style={{ marginTop: spacing.md, gap: spacing.sm }}>
+              <Text variant="caption" color="secondary">
+                Re-lock after the app has been in the background for
+              </Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                {[
+                  { sec: 0, label: "Immediately" },
+                  { sec: 60, label: "1 min" },
+                  { sec: 300, label: "5 min" },
+                ].map((opt) => (
+                  <Chip
+                    key={opt.sec}
+                    label={opt.label}
+                    selected={lockGrace === opt.sec}
+                    onPress={async () => {
+                      await setAppLockGraceSeconds(opt.sec);
+                      setLockGrace(opt.sec);
+                    }}
+                  />
+                ))}
+              </View>
+            </View>
+          ) : null}
         </Card>
 
         <Card>

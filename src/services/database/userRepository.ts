@@ -6,6 +6,7 @@ interface UserRow {
   id: string;
   name: string | null;
   email: string | null;
+  phone: string | null;
   auth_provider: User["authProvider"];
   created_at: string;
   is_premium: number;
@@ -16,6 +17,7 @@ function fromRow(row: UserRow): User {
     id: row.id,
     name: row.name,
     email: row.email,
+    phone: row.phone ?? null,
     authProvider: row.auth_provider,
     createdAt: row.created_at,
     isPremium: !!row.is_premium,
@@ -36,16 +38,24 @@ export async function getOrCreateLocalUser(): Promise<User> {
   const id = generateId();
   const createdAt = new Date().toISOString();
   await db.runAsync(
-    `INSERT INTO users (id, name, email, auth_provider, created_at, is_premium)
-     VALUES (?, NULL, NULL, 'none', ?, 0);`,
+    `INSERT INTO users (id, name, email, phone, auth_provider, created_at, is_premium)
+     VALUES (?, NULL, NULL, NULL, 'none', ?, 0);`,
     [id, createdAt]
   );
-  return { id, name: null, email: null, authProvider: "none", createdAt, isPremium: false };
+  return {
+    id,
+    name: null,
+    email: null,
+    phone: null,
+    authProvider: "none",
+    createdAt,
+    isPremium: false,
+  };
 }
 
 export async function updateUser(
   id: string,
-  patch: Partial<Pick<User, "name" | "email" | "authProvider" | "isPremium">>
+  patch: Partial<Pick<User, "name" | "email" | "phone" | "authProvider" | "isPremium">>
 ): Promise<void> {
   const db = await getDb();
   const fields: string[] = [];
@@ -58,6 +68,10 @@ export async function updateUser(
   if (patch.email !== undefined) {
     fields.push("email = ?");
     values.push(patch.email);
+  }
+  if (patch.phone !== undefined) {
+    fields.push("phone = ?");
+    values.push(patch.phone);
   }
   if (patch.authProvider !== undefined) {
     fields.push("auth_provider = ?");
@@ -83,6 +97,7 @@ export async function deleteAllUserData(): Promise<void> {
       DELETE FROM relapses;
       DELETE FROM journal_entries;
       DELETE FROM savings_goals;
+      DELETE FROM user_goals;
       DELETE FROM notification_settings;
       DELETE FROM quit_plans;
       DELETE FROM smoking_profiles;

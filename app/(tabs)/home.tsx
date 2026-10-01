@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
-import { Cigarette, DollarSign, Flame, HeartPulse } from "lucide-react-native";
+import { Cigarette, DollarSign, Flame, HeartPulse, Target } from "lucide-react-native";
 import { Screen } from "../../src/components/ui/Screen";
 import { Text } from "../../src/components/ui/Text";
 import { Button } from "../../src/components/ui/Button";
@@ -16,12 +16,15 @@ import { useDashboardStats } from "../../src/hooks/useDashboardStats";
 import { getSmokingProfile } from "../../src/services/database/smokingProfileRepository";
 import { getTodayMotivationalMessage } from "../../src/constants/content";
 import { BannerAdSlot } from "../../src/components/ads/BannerAd";
+import { getGoals, getGoalProgress } from "../../src/services/database/goalsRepository";
+import type { UserGoal } from "../../src/types/models";
 
 export default function HomeScreen() {
   const { colors, spacing } = useAppTheme();
   const { user } = useCurrentUser();
   const { stats, loading } = useDashboardStats(user?.id);
   const [dailyGoal, setDailyGoal] = useState<string | null>(null);
+  const [primaryGoal, setPrimaryGoal] = useState<UserGoal | null>(null);
   const message = getTodayMotivationalMessage();
 
   useEffect(() => {
@@ -29,8 +32,10 @@ export default function HomeScreen() {
     (async () => {
       const profile = await getSmokingProfile(user.id);
       setDailyGoal(profile?.dailyMotivationGoal ?? null);
+      const goals = await getGoals(user.id, { status: "active" });
+      setPrimaryGoal(goals[0] ?? null);
     })();
-  }, [user]);
+  }, [user, stats?.currentStreakDays]);
 
   if (loading || !stats) {
     return (
@@ -45,27 +50,47 @@ export default function HomeScreen() {
   if (!stats.hasActivePlan) {
     return (
       <Screen>
-        <Card>
-          <Text variant="h2" style={{ marginBottom: spacing.sm }}>
-            No active quit plan
-          </Text>
+        <Card style={{ gap: spacing.md }}>
+          <Text variant="h2">Build your smoke-free plan</Text>
           <Text variant="body" color="secondary">
-            It looks like your quit plan data is missing. Try restarting onboarding from Profile → Settings.
+            Tell us about your smoking habits and set a quit date. Your dashboard will show days
+            smoke-free, money saved, and milestones from that moment.
           </Text>
+          <Button
+            label="Start your plan"
+            onPress={() => router.replace("/(onboarding)/smoking-info")}
+          />
         </Card>
       </Screen>
     );
   }
 
+  const days = stats.currentStreakDays;
+  const goalProgress = primaryGoal
+    ? getGoalProgress(primaryGoal, {
+        moneySavedTotal: stats.moneySaved.total,
+        currentStreakDays: stats.currentStreakDays,
+        cigarettesAvoided: stats.cigarettesAvoided,
+      })
+    : null;
+
   return (
     <Screen>
       <View style={{ gap: spacing.lg }}>
+        {/* WHERE AM I */}
         <View>
           <Text variant="caption" color="secondary">
-            {new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
+            {new Date().toLocaleDateString(undefined, {
+              weekday: "long",
+              month: "long",
+              day: "numeric",
+            })}
           </Text>
           <Text variant="h1">
-            {user?.name ? `Welcome back, ${user.name}` : "Welcome back"}
+            Day {days} of your smoke-free journey
+          </Text>
+          <Text variant="body" color="secondary">
+            {user?.name ? `Keep going, ${user.name}.` : "Every hour counts."}
           </Text>
         </View>
 
@@ -73,18 +98,10 @@ export default function HomeScreen() {
 
         <LevelBadge bestStreakDays={stats.bestStreakDays} />
 
-        {dailyGoal && (
-          <Card style={{ borderLeftWidth: 3, borderLeftColor: colors.primary }}>
-            <Text variant="caption" color="secondary">
-              Today's Goal
-            </Text>
-            <Text variant="bodyMedium">{dailyGoal}</Text>
-          </Card>
-        )}
-
+        {/* WHAT HAVE I ACHIEVED */}
         <View style={{ flexDirection: "row", gap: spacing.md }}>
           <StatCard
-            label="Cigarettes Not Smoked"
+            label="Cigarettes Avoided"
             value={stats.cigarettesAvoided.toLocaleString()}
             icon={<Cigarette size={16} color={colors.textSecondary} />}
           />
@@ -99,7 +116,7 @@ export default function HomeScreen() {
         <View style={{ flexDirection: "row", gap: spacing.md }}>
           <StatCard
             label="Current Streak"
-            value={`${stats.currentStreakDays} Day${stats.currentStreakDays === 1 ? "" : "s"}`}
+            value={`${stats.currentStreakDays}d`}
             icon={<Flame size={16} color={colors.textSecondary} />}
           />
           <StatCard
@@ -109,19 +126,65 @@ export default function HomeScreen() {
           />
         </View>
 
+        {/* WHAT IS NEXT */}
         {stats.nextMilestone && (
           <Card>
             <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.lg }}>
               <ProgressRing percent={stats.nextMilestone.percent} size={88} strokeWidth={8} />
               <View style={{ flex: 1 }}>
                 <Text variant="caption" color="secondary">
-                  Next Health Milestone
+                  Next milestone
                 </Text>
                 <Text variant="h3">{stats.nextMilestone.title}</Text>
                 <Text variant="caption" color="tertiary" numberOfLines={2}>
                   {stats.nextMilestone.description}
                 </Text>
               </View>
+            </View>
+          </Card>
+        )}
+
+        {/* CURRENT GOAL */}
+        {primaryGoal && goalProgress ? (
+          <Card style={{ borderLeftWidth: 3, borderLeftColor: colors.primary }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+              <Target size={18} color={colors.primary} />
+              <Text variant="caption" color="secondary">
+                Active goal
+              </Text>
+            </View>
+            <Text variant="bodyMedium" style={{ marginTop: 4 }}>
+              {primaryGoal.title}
+            </Text>
+            <Text variant="caption" color="secondary">
+              {goalProgress.percent}% · {goalProgress.remaining} remaining
+            </Text>
+            <View style={{ marginTop: spacing.sm }}>
+              <Button
+                label="View all goals"
+                variant="ghost"
+                onPress={() => router.push("/(tabs)/progress")}
+              />
+            </View>
+          </Card>
+        ) : dailyGoal ? (
+          <Card style={{ borderLeftWidth: 3, borderLeftColor: colors.primary }}>
+            <Text variant="caption" color="secondary">
+              Today's intention
+            </Text>
+            <Text variant="bodyMedium">{dailyGoal}</Text>
+          </Card>
+        ) : (
+          <Card>
+            <Text variant="body" color="secondary">
+              Set a goal so you always know what you are working toward.
+            </Text>
+            <View style={{ marginTop: spacing.sm }}>
+              <Button
+                label="Add a goal"
+                variant="secondary"
+                onPress={() => router.push("/(tabs)/progress")}
+              />
             </View>
           </Card>
         )}
@@ -134,19 +197,48 @@ export default function HomeScreen() {
 
         <BannerAdSlot />
 
+        {/* WHAT SHOULD I DO TODAY */}
+        <Text variant="h3">Today's actions</Text>
+
         <Button
-          label="CRAVING NOW?"
+          label="I'm having a craving"
           variant="danger"
           onPress={() => router.push("/craving")}
-          accessibilityHint="Opens emergency craving support tools"
+          accessibilityHint="Opens emergency craving support"
         />
+
+        <View style={{ flexDirection: "row", gap: spacing.md }}>
+          <View style={{ flex: 1 }}>
+            <Button
+              label="Log cigarette"
+              variant="secondary"
+              onPress={() => router.push("/log/cigarette")}
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button
+              label="Journal"
+              variant="secondary"
+              onPress={() => router.push("/log/journal-entry")}
+            />
+          </View>
+        </View>
 
         <Button
           label="Talk to Quit Coach"
           variant="secondary"
           onPress={() => router.push("/coach")}
-          accessibilityHint="Opens a supportive chat assistant"
         />
+
+        {!user?.isPremium && (
+          <Card style={{ backgroundColor: colors.primaryMuted, gap: spacing.sm }}>
+            <Text variant="bodyMedium">Go Premium — $4.99 lifetime</Text>
+            <Text variant="caption" color="secondary">
+              Remove ads. Unlock advanced analytics, unlimited goals, and premium craving tools.
+            </Text>
+            <Button label="See Premium" onPress={() => router.push("/premium")} />
+          </Card>
+        )}
       </View>
     </Screen>
   );

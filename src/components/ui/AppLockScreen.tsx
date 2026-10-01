@@ -1,22 +1,24 @@
 import React, { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Lock } from "lucide-react-native";
+import { Fingerprint, Lock, ScanFace } from "lucide-react-native";
 import { useAppTheme } from "../../theme/ThemeProvider";
 import { Text } from "../ui/Text";
 import { Button } from "../ui/Button";
 import {
-  authenticateWithBiometrics,
-  canDeviceAuthenticate,
-  getUnlockMethodLabel,
+  authenticateDetailed,
+  getBiometricCapability,
+  type BiometricCapability,
 } from "../../services/biometricAuthService";
 
 export function AppLockScreen({ onUnlocked }: { onUnlocked: () => void }) {
   const { colors, spacing } = useAppTheme();
   const [attempting, setAttempting] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [buttonLabel, setButtonLabel] = useState("Unlock with fingerprint");
-  const [hint, setHint] = useState("Your phone will ask for fingerprint, face, or PIN.");
+  const [cap, setCap] = useState<BiometricCapability | null>(null);
+  const [hint, setHint] = useState(
+    "Use your fingerprint, face, or device PIN to continue."
+  );
   const inFlight = useRef(false);
 
   const tryUnlock = async () => {
@@ -25,36 +27,63 @@ export function AppLockScreen({ onUnlocked }: { onUnlocked: () => void }) {
     setAttempting(true);
     setFailed(false);
 
-    const canAuth = await canDeviceAuthenticate();
-    if (!canAuth) {
+    const capability = cap ?? (await getBiometricCapability());
+    setCap(capability);
+
+    if (!capability.canAuthenticate) {
       setAttempting(false);
       inFlight.current = false;
       setFailed(true);
       setHint(
-        "No fingerprint or screen lock is set up on this phone. Add a fingerprint in Android Settings → Security, then try again."
+        "No fingerprint, face unlock, or screen lock is set up. Add one in your phone’s Security settings, then try again."
       );
       return;
     }
 
-    const success = await authenticateWithBiometrics();
+    const result = await authenticateDetailed({
+      promptMessage: "Unlock Quit Smoking Coach",
+    });
+
     setAttempting(false);
     inFlight.current = false;
-    if (success) {
+
+    if (result.success) {
       onUnlocked();
+      return;
+    }
+
+    if (result.reason === "user_cancel" || result.reason === "system_cancel") {
+      setFailed(false);
+      setHint("Tap the button below when you’re ready to unlock.");
+      return;
+    }
+
+    setFailed(true);
+    if (result.reason === "lockout") {
+      setHint("Too many attempts. Wait a moment, or use your device PIN when prompted.");
+    } else if (result.errorMessage) {
+      setHint(result.errorMessage);
     } else {
-      setFailed(true);
+      setHint("Unlock didn’t succeed. Try again.");
     }
   };
 
   useEffect(() => {
-    getUnlockMethodLabel().then(setButtonLabel);
+    getBiometricCapability().then(setCap);
     const t = setTimeout(() => {
       void tryUnlock();
-    }, 350);
+    }, 400);
     return () => clearTimeout(t);
-    // Intentionally once on mount — prompt the system biometric sheet immediately.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const buttonLabel = cap?.unlockButtonLabel ?? "Unlock";
+  const Icon =
+    cap?.primaryKind === "facial"
+      ? ScanFace
+      : cap?.primaryKind === "fingerprint"
+        ? Fingerprint
+        : Lock;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
@@ -66,18 +95,20 @@ export function AppLockScreen({ onUnlocked }: { onUnlocked: () => void }) {
           gap: spacing.lg,
           padding: spacing.xl,
         }}
+        accessibilityViewIsModal
+        accessibilityLabel="App is locked"
       >
         <View
           style={{
-            width: 88,
-            height: 88,
-            borderRadius: 44,
+            width: 96,
+            height: 96,
+            borderRadius: 48,
             backgroundColor: colors.primaryMuted,
             alignItems: "center",
             justifyContent: "center",
           }}
         >
-          <Lock color={colors.primary} size={40} />
+          <Icon color={colors.primary} size={44} />
         </View>
         <Text variant="h2" style={{ textAlign: "center" }}>
           Quit Smoking Coach is locked
@@ -87,12 +118,20 @@ export function AppLockScreen({ onUnlocked }: { onUnlocked: () => void }) {
         </Text>
         {failed && (
           <Text variant="caption" color="danger" style={{ textAlign: "center" }}>
-            Unlock failed. Tap the button below to show the fingerprint prompt again.
+            Authentication failed. You can try again below.
           </Text>
         )}
-        <View style={{ width: "100%", marginTop: spacing.md }}>
-          <Button label={buttonLabel} onPress={tryUnlock} loading={attempting} />
+        <View style={{ width: "100%", marginTop: spacing.md, gap: spacing.sm }}>
+          <Button
+            label={buttonLabel}
+            onPress={tryUnlock}
+            loading={attempting}
+            accessibilityHint="Opens the system biometric or PIN prompt"
+          />
         </View>
+        <Text variant="caption" color="tertiary" style={{ textAlign: "center" }}>
+          Your progress stays private on this device until you unlock.
+        </Text>
       </View>
     </SafeAreaView>
   );

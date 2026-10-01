@@ -17,9 +17,9 @@ export const PREMIUM_FEATURES = [
 export type PremiumFeature = (typeof PREMIUM_FEATURES)[number];
 export const FREE_JOURNAL_ENTRY_LIMIT = 10;
 export const PREMIUM_PRODUCT_ID = "quit_smoking_premium_lifetime";
-export const PREMIUM_PRICE_USD = 5;
+export const PREMIUM_PRICE_USD = 4.99;
 export const PREMIUM_SETUP_FEE_LABEL =
-  "$5.00 one-time lifetime unlock — full Premium, no subscription";
+  "$4.99 one-time lifetime unlock — full Premium, no subscription";
 export const PREMIUM_ENTITLEMENT_ID = "premium";
 
 const STORAGE_KEY = "qs.subscription.state";

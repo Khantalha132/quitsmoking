@@ -9,7 +9,7 @@ import { ProgressRing } from "../../src/components/charts/ProgressRing";
 import { MilestoneRow } from "../../src/components/dashboard/MilestoneRow";
 import { AchievementBadge } from "../../src/components/dashboard/AchievementBadge";
 import { LevelBadge } from "../../src/components/dashboard/LevelBadge";
-import { SavingsGoalCard } from "../../src/components/dashboard/SavingsGoalCard";
+import { GoalCard } from "../../src/components/dashboard/GoalCard";
 import { useAppTheme } from "../../src/theme/ThemeProvider";
 import { useCurrentUser } from "../../src/hooks/useCurrentUser";
 import { useToast } from "../../src/components/ui/Toast";
@@ -18,15 +18,30 @@ import { useDashboardStats } from "../../src/hooks/useDashboardStats";
 import { HEALTH_MILESTONES, getMilestoneProgress } from "../../src/constants/healthMilestones";
 import { getAllAchievements } from "../../src/services/database/achievementsRepository";
 import {
-  createSavingsGoal,
-  updateSavingsGoal,
-  deleteSavingsGoal,
-  getSavingsGoals,
-  markGoalAchievedIfNeeded,
-} from "../../src/services/database/savingsGoalRepository";
+  createGoal,
+  deleteGoal,
+  getGoals,
+  GOAL_PRESETS,
+  GOAL_TYPE_LABELS,
+  getGoalProgress,
+  setGoalStatus,
+  updateGoal,
+} from "../../src/services/database/goalsRepository";
 import { shareProgress } from "../../src/services/shareService";
-import type { Achievement, SavingsGoal } from "../../src/types/models";
+import type { Achievement, GoalType, UserGoal } from "../../src/types/models";
 import { BannerAdSlot } from "../../src/components/ads/BannerAd";
+import { isFeatureGated } from "../../src/services/subscription/subscriptionService";
+
+const FREE_GOAL_LIMIT = 3;
+
+const GOAL_TYPES: GoalType[] = [
+  "quit_completely",
+  "smoke_free_days",
+  "money_saved",
+  "cigarettes_avoided",
+  "reduce_cigarettes",
+  "custom",
+];
 
 export default function ProgressScreen() {
   const { colors, radius, spacing } = useAppTheme();
@@ -34,17 +49,18 @@ export default function ProgressScreen() {
   const { showToast } = useToast();
   const { stats, loading } = useDashboardStats(user?.id);
   const [achievements, setAchievements] = useState<Achievement[]>([]);
-  const [goals, setGoals] = useState<SavingsGoal[]>([]);
+  const [goals, setGoals] = useState<UserGoal[]>([]);
   const [showAddGoal, setShowAddGoal] = useState(false);
   const [goalTitle, setGoalTitle] = useState("");
   const [goalTarget, setGoalTarget] = useState(0);
+  const [goalType, setGoalType] = useState<GoalType>("smoke_free_days");
   const [savingGoal, setSavingGoal] = useState(false);
   const [deleteGoalId, setDeleteGoalId] = useState<string | null>(null);
   const [editingGoalId, setEditingGoalId] = useState<string | null>(null);
 
   const loadGoals = useCallback(async () => {
     if (!user) return;
-    const list = await getSavingsGoals(user.id);
+    const list = await getGoals(user.id);
     setGoals(list);
   }, [user]);
 
@@ -59,22 +75,47 @@ export default function ProgressScreen() {
     loadGoals();
   }, [loadGoals]);
 
+  // Auto-complete goals that reached target
   useEffect(() => {
     if (!stats?.hasActivePlan || goals.length === 0) return;
-    goals.forEach((g) => markGoalAchievedIfNeeded(g, stats.moneySaved.total));
-  }, [goals, stats?.moneySaved.total, stats?.hasActivePlan]);
+    (async () => {
+      for (const g of goals) {
+        if (g.status !== "active") continue;
+        const { isComplete } = getGoalProgress(g, {
+          moneySavedTotal: stats.moneySaved.total,
+          currentStreakDays: stats.currentStreakDays,
+          cigarettesAvoided: stats.cigarettesAvoided,
+        });
+        if (isComplete) {
+          await setGoalStatus(g.id, "completed");
+        }
+      }
+      await loadGoals();
+    })();
+  }, [stats?.moneySaved.total, stats?.currentStreakDays, stats?.cigarettesAvoided]);
 
   const openAddGoal = () => {
+    const activeCount = goals.filter((g) => g.status === "active").length;
+    if (
+      !user?.isPremium &&
+      activeCount >= FREE_GOAL_LIMIT &&
+      isFeatureGated("advanced_analytics", false)
+    ) {
+      showToast(`Free plan allows ${FREE_GOAL_LIMIT} active goals. Upgrade to Premium for unlimited.`, "info");
+      return;
+    }
     setEditingGoalId(null);
     setGoalTitle("");
-    setGoalTarget(0);
+    setGoalTarget(7);
+    setGoalType("smoke_free_days");
     setShowAddGoal(true);
   };
 
-  const openEditGoal = (goal: SavingsGoal) => {
+  const openEditGoal = (goal: UserGoal) => {
     setEditingGoalId(goal.id);
     setGoalTitle(goal.title);
-    setGoalTarget(goal.targetAmount);
+    setGoalTarget(goal.targetValue);
+    setGoalType(goal.type);
     setShowAddGoal(true);
   };
 
@@ -85,18 +126,33 @@ export default function ProgressScreen() {
     setGoalTarget(0);
   };
 
+  const applyPreset = (preset: (typeof GOAL_PRESETS)[0]) => {
+    setGoalType(preset.type);
+    setGoalTitle(preset.title);
+    setGoalTarget(preset.targetValue);
+  };
+
   const handleSaveGoal = async () => {
     if (!user || !goalTitle.trim() || goalTarget <= 0) return;
     setSavingGoal(true);
     try {
       if (editingGoalId) {
-        await updateSavingsGoal(editingGoalId, goalTitle.trim(), goalTarget);
+        await updateGoal(editingGoalId, {
+          title: goalTitle.trim(),
+          targetValue: goalTarget,
+          type: goalType,
+        });
+        showToast("Goal updated.");
       } else {
-        await createSavingsGoal(user.id, goalTitle.trim(), goalTarget);
+        await createGoal(user.id, {
+          type: goalType,
+          title: goalTitle.trim(),
+          targetValue: goalTarget,
+        });
+        showToast("Goal created.");
       }
       closeGoalForm();
       await loadGoals();
-      showToast("Savings goal saved.");
     } finally {
       setSavingGoal(false);
     }
@@ -104,10 +160,10 @@ export default function ProgressScreen() {
 
   const handleDeleteGoal = async () => {
     if (!deleteGoalId) return;
-    await deleteSavingsGoal(deleteGoalId);
+    await deleteGoal(deleteGoalId);
     setDeleteGoalId(null);
     await loadGoals();
-    showToast("Savings goal deleted.");
+    showToast("Goal deleted.");
   };
 
   if (loading || !stats) {
@@ -119,16 +175,29 @@ export default function ProgressScreen() {
   }
 
   const elapsedSeconds = stats.elapsed.totalSeconds;
+  const goalStats = {
+    moneySavedTotal: stats.moneySaved.total,
+    currentStreakDays: stats.currentStreakDays,
+    cigarettesAvoided: stats.cigarettesAvoided,
+  };
 
   return (
     <Screen>
       <View style={{ gap: spacing.xl }}>
-        <Text variant="h1">Your Progress</Text>
+        <View>
+          <Text variant="h1">Your Progress</Text>
+          <Text variant="body" color="secondary">
+            Day {stats.currentStreakDays} of your smoke-free journey
+          </Text>
+        </View>
 
         <View style={{ flexDirection: "row", gap: spacing.lg, alignItems: "center" }}>
           <Card style={{ flex: 1, alignItems: "center" }}>
             <ProgressRing
-              percent={Math.min(100, (stats.currentStreakDays / Math.max(1, stats.bestStreakDays)) * 100)}
+              percent={Math.min(
+                100,
+                (stats.currentStreakDays / Math.max(1, stats.bestStreakDays || 30)) * 100
+              )}
               centerText={`${stats.currentStreakDays}`}
               label="Current Streak"
               size={110}
@@ -143,9 +212,15 @@ export default function ProgressScreen() {
             </View>
             <View>
               <Text variant="caption" color="secondary">
-                Total Smoke-Free Days
+                Cigarettes Avoided
               </Text>
-              <Text variant="h2">{stats.currentStreakDays} days</Text>
+              <Text variant="h2">{stats.cigarettesAvoided.toLocaleString()}</Text>
+            </View>
+            <View>
+              <Text variant="caption" color="secondary">
+                Money Saved
+              </Text>
+              <Text variant="h2">${stats.moneySaved.total.toFixed(2)}</Text>
             </View>
           </Card>
         </View>
@@ -165,43 +240,72 @@ export default function ProgressScreen() {
           }
         />
 
-        <View style={{ flexDirection: "row", gap: spacing.md }}>
-          <Card style={{ flex: 1 }}>
-            <Text variant="caption" color="secondary">
-              Cigarettes Avoided
-            </Text>
-            <Text variant="h2">{stats.cigarettesAvoided.toLocaleString()}</Text>
-          </Card>
-          <Card style={{ flex: 1 }}>
-            <Text variant="caption" color="secondary">
-              Money Saved
-            </Text>
-            <Text variant="h2">{`$${stats.moneySaved.total.toFixed(2)}`}</Text>
-          </Card>
-        </View>
-
+        {/* —— GOALS —— */}
         <View>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: spacing.md }}>
-            <Text variant="h2">Savings Goals</Text>
+          <View
+            style={{
+              flexDirection: "row",
+              justifyContent: "space-between",
+              alignItems: "center",
+              marginBottom: spacing.md,
+            }}
+          >
+            <Text variant="h2">Goals</Text>
             <Button
               label={showAddGoal ? "Cancel" : "+ Add Goal"}
-              variant={showAddGoal ? "secondary" : "primary"}
-              fullWidth={false}
+              variant="secondary"
               onPress={showAddGoal ? closeGoalForm : openAddGoal}
-              style={{ minWidth: 116 }}
             />
           </View>
 
           {showAddGoal && (
             <Card style={{ gap: spacing.md, marginBottom: spacing.md }}>
-              <View style={{ gap: spacing.sm }}>
-                <Text variant="bodyMedium" color="secondary">
-                  What are you saving for?
+              <Text variant="bodyMedium">
+                {editingGoalId ? "Edit goal" : "New goal"}
+              </Text>
+
+              {!editingGoalId && (
+                <View style={{ gap: spacing.sm }}>
+                  <Text variant="caption" color="secondary">
+                    Quick presets
+                  </Text>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                    {GOAL_PRESETS.map((p) => (
+                      <Button
+                        key={p.title}
+                        label={p.title}
+                        variant="ghost"
+                        onPress={() => applyPreset(p)}
+                      />
+                    ))}
+                  </View>
+                </View>
+              )}
+
+              <View style={{ gap: spacing.xs }}>
+                <Text variant="caption" color="secondary">
+                  Goal type
+                </Text>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                  {GOAL_TYPES.map((t) => (
+                    <Button
+                      key={t}
+                      label={GOAL_TYPE_LABELS[t]}
+                      variant={goalType === t ? "primary" : "secondary"}
+                      onPress={() => setGoalType(t)}
+                    />
+                  ))}
+                </View>
+              </View>
+
+              <View>
+                <Text variant="caption" color="secondary" style={{ marginBottom: 6 }}>
+                  Title
                 </Text>
                 <TextInput
                   value={goalTitle}
                   onChangeText={setGoalTitle}
-                  placeholder="e.g. New Phone"
+                  placeholder="e.g. 30 smoke-free days"
                   placeholderTextColor={colors.textTertiary}
                   style={{
                     backgroundColor: colors.surfaceAlt,
@@ -214,12 +318,20 @@ export default function ProgressScreen() {
                   }}
                 />
               </View>
+
               <NumberField
-                label="Target amount"
+                label={
+                  goalType === "money_saved"
+                    ? "Target amount ($)"
+                    : goalType.includes("day") || goalType === "quit_completely"
+                      ? "Target days"
+                      : "Target value"
+                }
                 value={goalTarget}
                 onChange={setGoalTarget}
-                suffix="$"
+                suffix={goalType === "money_saved" ? "$" : undefined}
               />
+
               <Button
                 label={editingGoalId ? "Save Changes" : "Save Goal"}
                 onPress={handleSaveGoal}
@@ -232,19 +344,30 @@ export default function ProgressScreen() {
           {goals.length === 0 && !showAddGoal ? (
             <Card>
               <Text variant="body" color="secondary">
-                Set a savings goal — like a new phone or a trip — and watch your smoke-free money get you
-                there.
+                Set a clear target — days smoke-free, money saved, or cigarettes avoided —
+                and track it here every day.
               </Text>
+              <View style={{ marginTop: spacing.md }}>
+                <Button label="+ Add your first goal" onPress={openAddGoal} />
+              </View>
             </Card>
           ) : (
             <View style={{ gap: spacing.md }}>
               {goals.map((g) => (
-                <SavingsGoalCard
+                <GoalCard
                   key={g.id}
                   goal={g}
-                  currentSaved={stats.moneySaved.total}
-                  onDelete={() => setDeleteGoalId(g.id)}
+                  stats={goalStats}
                   onEdit={() => openEditGoal(g)}
+                  onDelete={() => setDeleteGoalId(g.id)}
+                  onPause={() => setGoalStatus(g.id, "paused").then(loadGoals)}
+                  onResume={() => setGoalStatus(g.id, "active").then(loadGoals)}
+                  onComplete={() =>
+                    setGoalStatus(g.id, "completed").then(() => {
+                      loadGoals();
+                      showToast("Goal marked complete. Great work!");
+                    })
+                  }
                 />
               ))}
             </View>
@@ -258,7 +381,8 @@ export default function ProgressScreen() {
             Health Milestones
           </Text>
           <Text variant="caption" color="tertiary" style={{ marginBottom: spacing.md }}>
-            Recovery varies between individuals. This timeline is educational, not a medical diagnosis or guarantee.
+            Your body is progressing through the quitting journey. Recovery varies between
+            individuals. This timeline is educational, not medical advice.
           </Text>
           <Card>
             {HEALTH_MILESTONES.map((m, i) => {
@@ -280,24 +404,22 @@ export default function ProgressScreen() {
           <Text variant="h2" style={{ marginBottom: spacing.md }}>
             Achievements
           </Text>
-          <Card>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.md, justifyContent: "space-between" }}>
-              {achievements.map((a) => (
-                <AchievementBadge key={a.key} achievement={a} />
-              ))}
-            </View>
-          </Card>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+            {achievements.map((a) => (
+              <AchievementBadge key={a.id} achievement={a} />
+            ))}
+          </View>
         </View>
       </View>
+
       <ConfirmDialog
         visible={!!deleteGoalId}
-        title="Delete savings goal?"
-        message="This action cannot be undone."
+        title="Delete this goal?"
+        message="This cannot be undone."
         confirmLabel="Delete"
-        cancelLabel="Cancel"
         destructive
-        onCancel={() => setDeleteGoalId(null)}
         onConfirm={handleDeleteGoal}
+        onCancel={() => setDeleteGoalId(null)}
       />
     </Screen>
   );

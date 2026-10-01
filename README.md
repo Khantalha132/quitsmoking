@@ -1,154 +1,149 @@
 # Quit Smoking Coach
 
-A free, offline-first Quit Smoking / Stop Smoking mobile app built with
-React Native, Expo, TypeScript, and Expo Router — one codebase for iOS
-and Android. Monetized via Google AdMob and a $5 lifetime Premium purchase (production credentials required — see
-`ADMOB_SETUP.md`).
+Offline-first mobile app that helps people quit smoking with measurable progress, craving support, goals, and optional Premium.
 
-**This README is the starting point for the whole project.** Every
-supporting document referenced below lives at the repo root — see
-`DOCUMENTATION_INDEX.md` for the full map.
+| | |
+|---|---|
+| **Stack** | Expo SDK 57 · React Native · TypeScript · Expo Router · SQLite |
+| **Platforms** | Android (primary) · iOS (supported via EAS) |
+| **Monetization** | AdMob (free users) · $4.99 lifetime Premium (RevenueCat + Play Billing) |
+| **Auth** | Local email/password · optional SMS OTP (Twilio Verify via backend) |
 
-## Product Overview
+---
 
-Quit Smoking Coach helps people quit smoking by tracking their
-smoke-free time, cigarettes avoided, and money saved; giving them
-in-the-moment tools during cravings; showing an educational health
-recovery timeline; and handling relapses without shame or lost progress.
-The app is fully usable without creating an account and works entirely
-offline.
+## Why open this app every day?
+
+| Question | What the app shows |
+|----------|-------------------|
+| Where am I? | Day *N* of your smoke-free journey |
+| What have I achieved? | Cigarettes avoided · money saved · streak |
+| What’s next? | Next health milestone · active goal |
+| What should I do? | Craving help · log · journal · coach |
+
+---
 
 ## Features
 
-Onboarding · live smoke-free timer · cigarette & craving tracking ·
-emergency Craving Mode with guided breathing · health recovery timeline
-· money-saved breakdown & savings goals · achievement badges · daily
-motivation · configurable local notifications · statistics (Today/Week/
-Month/Year/All-Time) · personal journal · non-shaming relapse handling ·
-light/dark/system theming · data export · pluggable auth/subscription/AI
-coach abstractions.
+- **Onboarding** — smoking profile, motivations, quit date, optional account  
+- **Home dashboard** — live smoke-free timer, savings, milestones, daily actions  
+- **Craving / emergency mode** — breathing, timer, intensity, “I resisted”  
+- **Progress** — streaks, goals (CRUD), achievements, educational health timeline  
+- **Journal** — entries with mood and tags  
+- **Goals** — smoke-free days, money, cigarettes avoided, custom targets  
+- **Notifications** — local reminders (motivation, milestones, savings)  
+- **App Lock** — Face ID / fingerprint / PIN + grace period  
+- **Privacy overlay** — hides sensitive UI in the app switcher  
+- **Premium** — remove ads, unlimited goals, advanced features ($4.99 lifetime)  
+- **Ads** — banners + interstitial (free users only; never in craving/login)  
 
-Full feature-by-feature detail and code-level pointers: `PROJECT_AUDIT.md`.
+---
 
-## Technology Stack
-
-Expo SDK 57 · React Native 0.86 · React 19 · TypeScript 6 (strict) ·
-Expo Router · NativeWind/Tailwind · expo-sqlite · expo-secure-store ·
-expo-notifications · react-native-svg · EAS Build. Full breakdown:
-`PROJECT_AUDIT.md`.
-
-## Requirements
-
-See `SETUP_GUIDE.md` for the complete fresh-machine walkthrough. Short
-version: Node.js LTS, npm, Git. Android Studio is **optional** (only
-needed for local emulator/native builds — EAS Build handles production
-builds in the cloud without it).
-
-## Installation
+## Quick start
 
 ```bash
-git clone YOUR_REPOSITORY_URL
 cd quitsmoking
 npm install
-cp .env.example .env      # optional — every variable is optional
-npx expo start
+cp .env.example .env          # optional for Expo Go UI testing
+npx expo start --clear
 ```
 
-## Environment Variables
+| Mode | Command | What works |
+|------|---------|------------|
+| **Expo Go** | `npx expo start` | UI, SQLite, most features — **not** AdMob / RevenueCat native modules |
+| **Dev client** | `eas build -p android --profile development` then `npx expo start --dev-client` | Full native stack |
+| **Preview APK** | `eas build -p android --profile preview` | Installable QA build |
+| **Store AAB** | `eas build -p android --profile production` | Play Console upload |
 
-See `.env.example` for the full documented list (AdMob, AI coach
-endpoint, optional cloud sync, optional RevenueCat). The app runs fully
-functional with an empty `.env` file.
+See **[docs/SETUP.md](docs/SETUP.md)** and **[PRODUCTION_BUILD.md](PRODUCTION_BUILD.md)**.
 
-## Development
+---
+
+## Project structure
+
+```
+quitsmoking/
+├── app/                    # Expo Router screens
+│   ├── (onboarding)/       # Welcome → profile → quit date → account
+│   ├── (tabs)/             # Home · Progress · Cravings · Journal · Profile
+│   ├── auth/phone.tsx      # Twilio OTP UI
+│   ├── craving/            # Emergency craving mode
+│   ├── log/                # Cigarette, relapse, journal entry
+│   └── premium.tsx         # $4.99 lifetime purchase
+├── src/
+│   ├── components/         # UI, dashboard, ads, craving tools
+│   ├── services/
+│   │   ├── ads/            # AdMob (Expo Go safe)
+│   │   ├── auth/           # Email + OTP + session (JWT in SecureStore)
+│   │   ├── database/       # SQLite repositories
+│   │   ├── subscription/   # RevenueCat / local preview
+│   │   └── biometricAuthService.ts
+│   ├── theme/              # Light / dark tokens
+│   └── utils/              # Money, streak, cigarette math
+├── backend/                # Twilio Verify API (secrets server-side only)
+├── docs/                   # Curated documentation (start here)
+├── eas.json                # EAS Build profiles
+└── app.config.js           # Expo config + AdMob plugin
+```
+
+---
+
+## Configuration
+
+Copy `.env.example` → `.env`. **Never put Twilio Auth Token or JWT secrets in the mobile app.**
+
+| Variable | Where | Purpose |
+|----------|--------|---------|
+| `EXPO_PUBLIC_ADMOB_*` | Mobile | AdMob app + unit IDs |
+| `EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY` | Mobile | Public SDK key for Premium |
+| `EXPO_PUBLIC_AUTH_API_BASE_URL` | Mobile | URL of `backend/` auth API |
+| `TWILIO_*` / `JWT_SECRET` | **backend/.env only** | SMS OTP |
+
+Full list: [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
+
+---
+
+## Documentation map
+
+| Document | Use when |
+|----------|----------|
+| **[docs/SETUP.md](docs/SETUP.md)** | First install, Expo Go, EAS |
+| **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** | How data, auth, monetization fit together |
+| **[docs/CONFIGURATION.md](docs/CONFIGURATION.md)** | Environment variables |
+| **[docs/USER_JOURNEY.md](docs/USER_JOURNEY.md)** | Product flows end-to-end |
+| **[AUTH_PRODUCTION_SETUP.md](AUTH_PRODUCTION_SETUP.md)** | Twilio Verify OTP |
+| **[BIOMETRIC_AUTH.md](BIOMETRIC_AUTH.md)** | App Lock, grace period, privacy overlay |
+| **[PRODUCTION_BUILD.md](PRODUCTION_BUILD.md)** | EAS Build commands |
+| **[RUN_AND_MONETIZE.md](RUN_AND_MONETIZE.md)** | AdMob + RevenueCat checklist |
+| **[PRODUCT_STATUS.md](PRODUCT_STATUS.md)** | What’s done vs needs external accounts |
+| **[DOCUMENTATION_INDEX.md](DOCUMENTATION_INDEX.md)** | Full index of every markdown file |
+| **[TROUBLESHOOTING.md](TROUBLESHOOTING.md)** | Common failures |
+
+---
+
+## Scripts
 
 ```bash
-npx expo start              # start Metro, scan QR with Expo Go
-npx expo start --android    # open on Android emulator/device
-npm run typecheck           # strict TypeScript check
-npm test                    # unit tests (40 passing)
-npm run test:integration    # integration tests (see note in Testing below)
+npm start                 # expo start
+npm run android           # expo start --android
+npm run typecheck         # tsc --noEmit
+npm test                  # unit tests
+npm run test:integration  # integration tests
 ```
-Full guide: `DEVELOPMENT_GUIDE.md`. Local Android Studio/emulator setup:
-`ANDROID_SETUP.md`.
 
-## Android
-
-Package configuration, permissions, and everything you need to change
-before release: `ANDROID_PACKAGE_CONFIG.md`. Signing/keystore: 
-`ANDROID_SIGNING.md`. Production builds: `PRODUCTION_BUILD.md`.
-
-## iOS
-
-Deprioritized per project direction, but the config skeleton exists in
-`app.json` for future use. See the iOS sections of `PROJECT_AUDIT.md`
-and `PRODUCTION_BUILD.md` when you're ready to pursue it.
-
-## AdMob
-
-**Not yet integrated** — this is the top priority remaining item. Full
-step-by-step integration guide: `ADMOB_SETUP.md`. Where ads should
-appear: `AD_PLACEMENT_STRATEGY.md`. Privacy/consent requirements:
-`ADMOB_PRIVACY_CONSENT.md`.
-
-## Testing
+Backend (OTP):
 
 ```bash
-npm test                  # 40 unit tests, ts-jest — verified passing
-npm run test:coverage
-npm run test:integration  # jest-expo — see known issue below
+cd backend && cp .env.example .env && npm install && npm run dev
 ```
-> `jest-expo`'s bundled dependencies have a version conflict with Jest
-> 30 in this environment (documented in full at the top of
-> `jest.config.integration.js` and in `TROUBLESHOOTING.md`). Does not
-> affect the primary unit suite. E2E test flows (Maestro) are written in
-> `tests/e2e/flows/` but require a real built app to execute — see
-> `tests/e2e/README.md`.
 
-Full QA plan: `QA_TEST_PLAN.md`. Pre-release checklist: `RELEASE_CHECKLIST.md`.
+---
 
-## Production Build
+## Health disclaimer
 
-```bash
-eas build --profile production --platform android
-```
-Full guide, including credentials setup: `PRODUCTION_BUILD.md`.
+This app is a **wellness / self-tracking tool**. It does not diagnose, treat, or cure disease and does not replace professional medical care. Health milestones are educational and may not apply to every individual.
 
-## Google Play Deployment
+---
 
-Complete beginner-friendly, step-by-step guide from account creation to
-live rollout: `GOOGLE_PLAY_DEPLOYMENT.md`. Store listing copy:
-`PLAY_STORE_LISTING.md`. Required assets: `STORE_ASSETS_CHECKLIST.md`.
+## License
 
-## Privacy
-
-Privacy policy requirements: `PRIVACY_POLICY_REQUIREMENTS.md`. Data
-Safety form checklist: `PLAY_STORE_DATA_SAFETY.md`. Health/medical
-disclaimer requirements: `HEALTH_DISCLAIMER_REQUIREMENTS.md`. Security
-practices and current secret-scan results: `SECURITY.md`.
-
-## Monetization
-
-AdMob is the primary and currently only planned revenue model. Full
-detail, future options, and how to measure performance:
-`MONETIZATION.md`.
-
-## Troubleshooting
-
-`TROUBLESHOOTING.md` covers npm/Node/Expo/Android/EAS/AdMob/Play Store
-issues specific to this exact stack.
-
-## Project Structure
-
-```
-app/            Expo Router screens (onboarding, tabs, craving, log, settings)
-src/            components, constants, features, hooks, services, theme, types, utils
-tests/          unit, integration, e2e
-assets/         icon, splash, adaptive icon layers (placeholder graphics — see STORE_ASSETS_CHECKLIST.md)
-```
-Full breakdown with responsibilities per folder: `PROJECT_AUDIT.md`.
-
-## Documentation Index
-
-See `DOCUMENTATION_INDEX.md` for the complete list of every document in
-this handover package and when to use each one.
+See `LICENSE` in the repository root.
