@@ -17,7 +17,7 @@ import {
   EmailAuthError,
 } from "../../src/services/auth/authService";
 
-type Mode = "choose" | "email-register" | "email-login";
+type Mode = "choose" | "email";
 
 export default function AccountScreen() {
   const { colors, radius, spacing } = useAppTheme();
@@ -29,12 +29,13 @@ export default function AccountScreen() {
   const [email, setEmail] = useState(data.email || "");
   const [password, setPassword] = useState("");
   const [name, setName] = useState(data.name || "");
+  const [isRegister, setIsRegister] = useState(true);
 
   const inputStyle = {
     backgroundColor: colors.surfaceAlt,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
-    paddingVertical: 14,
+    paddingVertical: 16,
     fontSize: 16,
     color: colors.textPrimary,
     borderWidth: 1,
@@ -52,46 +53,22 @@ export default function AccountScreen() {
     setError(null);
     try {
       await fn();
+      await afterAuth();
     } catch (e) {
       if (
         (e instanceof GoogleAuthError || e instanceof FacebookAuthError) &&
         e.code === "CANCELLED"
       ) {
-        setError("Sign-in was cancelled. You can try again.");
-      } else if (e instanceof EmailAuthError) {
-        setError(e.message);
+        setError("Sign-in was cancelled. Choose a method and try again.");
       } else {
-        setError(e instanceof Error ? e.message : "Authentication failed. Please try again.");
+        setError(e instanceof Error ? e.message : "Authentication failed.");
       }
     } finally {
       setSubmitting(false);
     }
   };
 
-  const onGoogle = () =>
-    withBusy(async () => {
-      await authService.signInWithGoogle();
-      await afterAuth();
-    });
-
-  const onFacebook = () =>
-    withBusy(async () => {
-      await authService.signInWithFacebook();
-      await afterAuth();
-    });
-
-  const onEmailRegister = () =>
-    withBusy(async () => {
-      update({ email, name });
-      await authService.signUpWithEmail(email, password, name || undefined);
-      await afterAuth();
-    });
-
-  const onEmailLogin = () =>
-    withBusy(async () => {
-      await authService.signInWithEmail(email, password);
-      await afterAuth();
-    });
+  const canSubmitEmail = email.trim().includes("@") && password.length >= 8;
 
   return (
     <Screen
@@ -101,32 +78,32 @@ export default function AccountScreen() {
           {mode === "choose" ? (
             <>
               <Button
-                label="Continue with Google"
-                onPress={onGoogle}
+                label="Log in with Google"
+                onPress={() =>
+                  withBusy(async () => {
+                    await authService.signInWithGoogle();
+                  })
+                }
                 loading={submitting}
                 disabled={submitting}
               />
               <Button
-                label="Continue with Facebook"
+                label="Log in with Facebook"
                 variant="secondary"
-                onPress={onFacebook}
+                onPress={() =>
+                  withBusy(async () => {
+                    await authService.signInWithFacebook();
+                  })
+                }
                 loading={submitting}
                 disabled={submitting}
               />
               <Button
-                label="Register with email"
+                label="Register / Log in with email"
                 variant="secondary"
                 onPress={() => {
-                  setMode("email-register");
-                  setError(null);
-                }}
-                disabled={submitting}
-              />
-              <Button
-                label="Log in with email"
-                variant="ghost"
-                onPress={() => {
-                  setMode("email-login");
+                  setMode("email");
+                  setIsRegister(true);
                   setError(null);
                 }}
                 disabled={submitting}
@@ -141,18 +118,24 @@ export default function AccountScreen() {
           ) : (
             <>
               <Button
-                label={mode === "email-register" ? "Create account" : "Log in"}
-                onPress={mode === "email-register" ? onEmailRegister : onEmailLogin}
+                label={isRegister ? "Register" : "Log in"}
+                onPress={() =>
+                  withBusy(async () => {
+                    update({ email, name });
+                    if (isRegister) {
+                      await authService.signUpWithEmail(email, password, name || undefined);
+                    } else {
+                      await authService.signInWithEmail(email, password);
+                    }
+                  })
+                }
                 loading={submitting}
-                disabled={submitting || !email.trim() || password.length < 8}
+                disabled={submitting || !canSubmitEmail}
               />
               <Button
-                label="Back to options"
+                label="Back to Google · Facebook · Email"
                 variant="secondary"
-                onPress={() => {
-                  setMode("choose");
-                  setError(null);
-                }}
+                onPress={() => setMode("choose")}
                 disabled={submitting}
               />
             </>
@@ -164,39 +147,34 @@ export default function AccountScreen() {
         <OnboardingHeader
           stepIndex={3}
           title={
-            mode === "email-register"
-              ? "Create your account"
-              : mode === "email-login"
-                ? "Log in with email"
-                : "Sign in to continue"
+            mode === "email"
+              ? isRegister
+                ? "Register with email"
+                : "Log in with email"
+              : "Create your account"
           }
-          subtitle={
-            mode === "choose"
-              ? "Choose Google, Facebook, or email. You need an account to use the app."
-              : "Password stays on this device. Minimum 8 characters."
-          }
+          subtitle="Three options: Google, Facebook, or email. Each has a clear login button."
           onBack={() => (mode === "choose" ? router.back() : setMode("choose"))}
         />
 
         {mode === "choose" ? (
           <Card style={{ gap: spacing.sm }}>
-            <Text variant="bodyMedium">Sign-in options</Text>
+            <Text variant="bodyMedium">Choose how to sign in</Text>
             <Text variant="body" color="secondary">
-              • Google — one-tap, best for Premium restore{"\n"}
-              • Facebook — use your Facebook account{"\n"}
-              • Email — register or log in with password
+              1. Log in with Google{"\n"}
+              2. Log in with Facebook{"\n"}
+              3. Register or log in with email + password
             </Text>
           </Card>
         ) : (
           <View style={{ gap: spacing.md }}>
-            {mode === "email-register" ? (
+            {isRegister ? (
               <TextInput
                 placeholder="Name (optional)"
                 placeholderTextColor={colors.textTertiary}
                 value={name}
                 onChangeText={setName}
                 style={inputStyle}
-                accessibilityLabel="Name"
               />
             ) : null}
             <TextInput
@@ -207,7 +185,6 @@ export default function AccountScreen() {
               autoCapitalize="none"
               keyboardType="email-address"
               style={inputStyle}
-              accessibilityLabel="Email"
             />
             <TextInput
               placeholder="Password (min 8 characters)"
@@ -216,7 +193,16 @@ export default function AccountScreen() {
               value={password}
               onChangeText={setPassword}
               style={inputStyle}
-              accessibilityLabel="Password"
+            />
+            <Button
+              label={
+                isRegister ? "Already have an account? Log in" : "Need an account? Register"
+              }
+              variant="ghost"
+              onPress={() => {
+                setIsRegister((v) => !v);
+                setError(null);
+              }}
             />
           </View>
         )}

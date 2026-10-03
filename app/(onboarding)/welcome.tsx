@@ -56,7 +56,7 @@ export default function WelcomeScreen() {
             accessibilityHint="Begin onboarding then sign in with Google"
           />
           <Button
-            label="Log in with Google"
+            label="Log in"
             variant="secondary"
             onPress={() => router.push("/auth-login")}
           />
@@ -65,7 +65,7 @@ export default function WelcomeScreen() {
             color="tertiary"
             style={{ textAlign: "center", marginTop: spacing.xs }}
           >
-            Free to use. Optional Premium removes ads. Authentication is Google-only.
+            Free to use. Sign in with Google, Facebook, or email. Optional Premium removes ads.
           </Text>
         </View>
       </View>

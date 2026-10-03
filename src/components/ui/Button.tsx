@@ -14,8 +14,8 @@ interface ButtonProps {
 }
 
 /**
- * Theme-aware action button. Text and backgrounds always use design tokens
- * so labels stay readable in light and dark mode (Save / Cancel / Delete / etc.).
+ * Primary / danger always use solid fill + white label for maximum contrast
+ * in light and dark mode (fixes invisible "Log in" on dark screens).
  */
 export function Button({
   label,
@@ -30,18 +30,18 @@ export function Button({
   const { colors, radius, spacing } = useAppTheme();
 
   let backgroundColor = colors.primary;
-  let textColor = colors.onPrimary;
+  let textColor = "#FFFFFF";
   let borderWidth = 0;
   let borderColor = "transparent";
 
   if (variant === "danger") {
     backgroundColor = colors.danger;
-    textColor = colors.onPrimary;
+    textColor = "#FFFFFF";
   } else if (variant === "secondary") {
     backgroundColor = colors.surface;
     textColor = colors.textPrimary;
-    borderWidth = 1.5;
-    borderColor = colors.border;
+    borderWidth = 2;
+    borderColor = colors.primary;
   } else if (variant === "ghost") {
     backgroundColor = "transparent";
     textColor = colors.primary;
@@ -64,9 +64,9 @@ export function Button({
           borderRadius: radius.lg,
           alignItems: "center",
           justifyContent: "center",
-          minHeight: 52,
+          minHeight: 54,
           width: fullWidth ? "100%" : undefined,
-          opacity: disabled ? 0.45 : pressed ? 0.88 : 1,
+          opacity: disabled ? 0.55 : pressed ? 0.9 : 1,
           borderWidth,
           borderColor,
         },
@@ -79,9 +79,9 @@ export function Button({
         <Text
           style={{
             color: textColor,
-            fontSize: 16,
+            fontSize: 17,
             fontWeight: "700",
-            letterSpacing: 0.2,
+            letterSpacing: 0.3,
           }}
         >
           {label}

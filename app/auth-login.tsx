@@ -27,6 +27,7 @@ export default function AuthLoginScreen() {
   const [error, setError] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  /** false = log in, true = create account */
   const [isRegister, setIsRegister] = useState(false);
   const [name, setName] = useState("");
 
@@ -34,7 +35,7 @@ export default function AuthLoginScreen() {
     backgroundColor: colors.surfaceAlt,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
-    paddingVertical: 14,
+    paddingVertical: 16,
     fontSize: 16,
     color: colors.textPrimary,
     borderWidth: 1,
@@ -57,42 +58,44 @@ export default function AuthLoginScreen() {
     setError(null);
     try {
       await fn();
-      showToast("Signed in successfully.");
+      showToast(isRegister ? "Account created." : "Signed in successfully.");
       await goAfterAuth();
     } catch (e) {
       if (
         (e instanceof GoogleAuthError || e instanceof FacebookAuthError) &&
         e.code === "CANCELLED"
       ) {
-        setError("Sign-in was cancelled. You can try again.");
+        setError("Sign-in was cancelled. Choose a method and try again.");
       } else {
-        const msg = e instanceof Error ? e.message : "Authentication failed.";
-        setError(msg);
-        if (!(e instanceof EmailAuthError)) showToast(msg, "error");
+        setError(e instanceof Error ? e.message : "Authentication failed.");
       }
     } finally {
       setLoading(false);
     }
   };
 
+  const canSubmitEmail = email.trim().includes("@") && password.length >= 8;
+
   return (
     <Screen edges={["top", "bottom"]}>
       <View style={{ flex: 1, justifyContent: "space-between", gap: spacing.xl }}>
         <View style={{ gap: spacing.lg }}>
-          <Text variant="h1">Welcome back</Text>
+          <Text variant="h1">
+            {mode === "choose"
+              ? "Sign in"
+              : isRegister
+                ? "Create account"
+                : "Log in with email"}
+          </Text>
           <Text variant="body" color="secondary">
-            Sign in with Google, Facebook, or the email account you registered on this device.
+            {mode === "choose"
+              ? "Pick one option below. Every path has a clear login button."
+              : isRegister
+                ? "Register with email and password (min 8 characters)."
+                : "Enter the email and password for this device."}
           </Text>
 
-          {mode === "choose" ? (
-            <Card style={{ gap: spacing.sm }}>
-              <Text variant="bodyMedium">Choose a method</Text>
-              <Text variant="caption" color="secondary">
-                Social login needs a development/production build. Email works offline on this
-                device.
-              </Text>
-            </Card>
-          ) : (
+          {mode === "email" ? (
             <View style={{ gap: spacing.md }}>
               {isRegister ? (
                 <TextInput
@@ -110,6 +113,7 @@ export default function AuthLoginScreen() {
                 onChangeText={setEmail}
                 autoCapitalize="none"
                 keyboardType="email-address"
+                autoComplete="email"
                 style={inputStyle}
               />
               <TextInput
@@ -118,10 +122,15 @@ export default function AuthLoginScreen() {
                 secureTextEntry
                 value={password}
                 onChangeText={setPassword}
+                autoComplete={isRegister ? "password-new" : "password"}
                 style={inputStyle}
               />
               <Button
-                label={isRegister ? "Have an account? Log in" : "Need an account? Register"}
+                label={
+                  isRegister
+                    ? "Already have an account? Log in"
+                    : "Need an account? Register"
+                }
                 variant="ghost"
                 onPress={() => {
                   setIsRegister((v) => !v);
@@ -129,6 +138,13 @@ export default function AuthLoginScreen() {
                 }}
               />
             </View>
+          ) : (
+            <Card style={{ gap: spacing.sm }}>
+              <Text variant="bodyMedium">Three ways to continue</Text>
+              <Text variant="caption" color="secondary">
+                1. Google · 2. Facebook · 3. Email register / log in
+              </Text>
+            </Card>
           )}
 
           {error ? (
@@ -138,37 +154,51 @@ export default function AuthLoginScreen() {
           ) : null}
         </View>
 
-        <View style={{ gap: spacing.sm }}>
+        <View style={{ gap: spacing.md, paddingBottom: spacing.sm }}>
           {mode === "choose" ? (
             <>
               <Button
-                label="Continue with Google"
-                onPress={() => withBusy(() => authService.signInWithGoogle().then(() => undefined))}
-                loading={loading}
-              />
-              <Button
-                label="Continue with Facebook"
-                variant="secondary"
+                label="Log in with Google"
                 onPress={() =>
-                  withBusy(() => authService.signInWithFacebook().then(() => undefined))
+                  withBusy(async () => {
+                    await authService.signInWithGoogle();
+                  })
                 }
                 loading={loading}
+                disabled={loading}
               />
               <Button
-                label="Email & password"
+                label="Log in with Facebook"
+                variant="secondary"
+                onPress={() =>
+                  withBusy(async () => {
+                    await authService.signInWithFacebook();
+                  })
+                }
+                loading={loading}
+                disabled={loading}
+              />
+              <Button
+                label="Register / Log in with email"
                 variant="secondary"
                 onPress={() => {
                   setMode("email");
+                  setIsRegister(true);
                   setError(null);
                 }}
                 disabled={loading}
               />
-              <Button label="Back" variant="ghost" onPress={() => router.back()} disabled={loading} />
+              <Button
+                label="Back"
+                variant="ghost"
+                onPress={() => router.back()}
+                disabled={loading}
+              />
             </>
           ) : (
             <>
               <Button
-                label={isRegister ? "Create account" : "Log in"}
+                label={isRegister ? "Register" : "Log in"}
                 onPress={() =>
                   withBusy(async () => {
                     if (isRegister) {
@@ -179,12 +209,15 @@ export default function AuthLoginScreen() {
                   })
                 }
                 loading={loading}
-                disabled={loading || !email.trim() || password.length < 8}
+                disabled={loading || !canSubmitEmail}
               />
               <Button
-                label="Back to options"
+                label="Back to Google · Facebook · Email"
                 variant="secondary"
-                onPress={() => setMode("choose")}
+                onPress={() => {
+                  setMode("choose");
+                  setError(null);
+                }}
                 disabled={loading}
               />
             </>
