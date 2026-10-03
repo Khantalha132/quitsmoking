@@ -166,6 +166,96 @@ class LocalPreviewProvider implements SubscriptionProvider {
 export const subscriptionService: SubscriptionProvider =
   RC_KEY && !isExpoGo() ? new RevenueCatProvider() : new LocalPreviewProvider();
 
+
+export interface PremiumProductInfo {
+  productId: string;
+  /** Localized price from the store, e.g. "$4.99", "€4.99", "₹399" */
+  priceString: string | null;
+  title: string | null;
+  description: string | null;
+  available: boolean;
+  billingAvailable: boolean;
+  message?: string;
+}
+
+/**
+ * Fetch the store product so UI shows Play-localized price, not a hard-coded currency.
+ */
+export async function getPremiumProductInfo(): Promise<PremiumProductInfo> {
+  const fallback: PremiumProductInfo = {
+    productId: PREMIUM_PRODUCT_ID,
+    priceString: null,
+    title: "Quit Smoking Coach Premium",
+    description: "Lifetime unlock — remove ads and unlock premium features",
+    available: false,
+    billingAvailable: false,
+  };
+
+  if (Platform.OS === "web" || isExpoGo()) {
+    return {
+      ...fallback,
+      message:
+        "In-app purchases require a Google Play build. Use a development or production binary.",
+    };
+  }
+  if (!RC_KEY) {
+    return {
+      ...fallback,
+      message:
+        "Billing is not configured. Add EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY and connect product quit_smoking_premium_lifetime.",
+    };
+  }
+
+  try {
+    const Purchases = getPurchases();
+    if (!Purchases) {
+      return {
+        ...fallback,
+        message:
+          "Google Play billing is currently unavailable. Please check your Google Play account and try again.",
+      };
+    }
+    await Purchases.configure({ apiKey: RC_KEY });
+    const offerings = await Purchases.getOfferings();
+    const offering = offerings.current;
+    if (!offering) {
+      return {
+        ...fallback,
+        billingAvailable: true,
+        message: "Premium offering is not configured in RevenueCat.",
+      };
+    }
+    const pkg = offering.availablePackages.find(
+      (p: { product?: { identifier?: string } }) =>
+        p.product?.identifier === PREMIUM_PRODUCT_ID
+    );
+    if (!pkg?.product) {
+      return {
+        ...fallback,
+        billingAvailable: true,
+        message: `Product ${PREMIUM_PRODUCT_ID} is not attached to the current RevenueCat offering.`,
+      };
+    }
+    const product = pkg.product;
+    return {
+      productId: product.identifier,
+      priceString: product.priceString ?? null,
+      title: product.title ?? null,
+      description: product.description ?? null,
+      available: true,
+      billingAvailable: true,
+    };
+  } catch (e) {
+    return {
+      ...fallback,
+      message:
+        e instanceof Error
+          ? e.message
+          : "Google Play billing is currently unavailable. Please check your Google Play account and try again.",
+    };
+  }
+}
+
 export async function getPremiumState() {
   const state = await subscriptionService.getState();
   const user = await getOrCreateLocalUser();

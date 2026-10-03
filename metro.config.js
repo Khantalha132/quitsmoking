@@ -8,6 +8,8 @@ const config = getDefaultConfig(__dirname);
 const NATIVE_ONLY = new Set([
   "react-native-google-mobile-ads",
   "react-native-purchases",
+  "@react-native-google-signin/google-signin",
+  "react-native-fbsdk-next",
 ]);
 
 config.resolver.resolveRequest = (context, moduleName, platform) => {

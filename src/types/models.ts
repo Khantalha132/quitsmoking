@@ -38,7 +38,7 @@ export interface User {
   id: string;
   name: string | null;
   email: string | null;
-  authProvider: "none" | "email" | "phone" | "google" | "apple";
+  authProvider: "none" | "email" | "phone" | "google" | "facebook" | "apple";
   phone: string | null;
   createdAt: string; // ISO date
   isPremium: boolean;

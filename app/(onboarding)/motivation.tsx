@@ -8,10 +8,13 @@ import { Chip } from "../../src/components/ui/Chip";
 import { OnboardingHeader } from "../../src/components/ui/OnboardingHeader";
 import { useAppTheme } from "../../src/theme/ThemeProvider";
 import { useOnboardingData } from "../../src/features/onboarding/OnboardingContext";
-import { MOTIVATION_LABELS } from "../../src/constants/content";
+import { MOTIVATION_REASON_LABELS } from "../../src/constants/content";
 import type { MotivationReason } from "../../src/types/models";
 
-const REASONS = Object.entries(MOTIVATION_LABELS) as [MotivationReason, string][];
+const REASONS = Object.entries(MOTIVATION_REASON_LABELS) as [
+  MotivationReason,
+  string,
+][];
 
 export default function MotivationScreen() {
   const { colors, radius, spacing } = useAppTheme();
@@ -29,11 +32,7 @@ export default function MotivationScreen() {
             onPress={() => router.push("/(onboarding)/quit-date")}
             disabled={!canNext}
           />
-          <Button
-            label="Back"
-            variant="secondary"
-            onPress={() => router.back()}
-          />
+          <Button label="Back" variant="secondary" onPress={() => router.back()} />
         </View>
       }
     >

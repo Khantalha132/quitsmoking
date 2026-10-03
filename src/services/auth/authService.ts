@@ -1,118 +1,123 @@
 import { getOrCreateLocalUser, updateUser } from "../database/userRepository";
+import { clearAuthTokens, getAuthToken, getTokenMeta } from "../secureStore";
+import { endSession, getAccessToken } from "./sessionService";
 import {
-  clearAuthTokens,
-  getLocalCredential,
-  saveAuthToken,
-  saveLocalCredential,
-  clearLocalCredential,
-} from "../secureStore";
-import { getAccessToken, endSession } from "./sessionService";
+  hasGoogleSession,
+  isGoogleAuthAvailable,
+  isGoogleAuthConfigured,
+  signInWithGoogle as googleSignIn,
+  signOutGoogle,
+  GoogleAuthError,
+} from "./googleAuthService";
+import {
+  isFacebookAuthAvailable,
+  isFacebookAuthConfigured,
+  signInWithFacebook as facebookSignIn,
+  signOutFacebook,
+  FacebookAuthError,
+} from "./facebookAuthService";
+import {
+  signInWithEmail as emailSignIn,
+  signUpWithEmail as emailSignUp,
+  clearEmailAccount,
+  EmailAuthError,
+} from "./emailAuthService";
 import type { User } from "../../types/models";
-import {
-  isOtpAuthConfigured,
-  signOutOtp,
-  startOtp,
-  verifyOtp,
-} from "./otpAuthService";
 
-export interface AuthCredentials {
-  email: string;
-  password: string;
-}
 export interface AuthResult {
   user: User;
   token: string;
 }
 
+export { GoogleAuthError, FacebookAuthError, EmailAuthError };
+
 /**
- * Device-local email/password + optional Twilio Verify OTP (via backend).
- * OTP secrets never live in the app — only EXPO_PUBLIC_AUTH_API_BASE_URL.
+ * Multi-provider auth: Google, Facebook, email/password.
  */
 class AuthService {
-  async signUpWithEmail(
-    { email, password }: AuthCredentials,
-    name?: string
-  ): Promise<AuthResult> {
-    const normalized = email.trim().toLowerCase();
-    if (!normalized.includes("@")) throw new Error("Enter a valid email address.");
-    if (password.length < 8) throw new Error("Password must be at least 8 characters.");
-    const existing = await getLocalCredential();
-    if (existing && existing.email !== normalized) {
-      throw new Error(
-        "This device already has a local account. Sign in with that email or continue as guest."
-      );
-    }
-    const localUser = await getOrCreateLocalUser();
-    await saveLocalCredential(normalized, password);
-    await updateUser(localUser.id, {
-      name: name?.trim() || localUser.name,
-      email: normalized,
-      authProvider: "email",
-    });
-    const token = `local-session-${localUser.id}`;
-    await saveAuthToken(token, { provider: "local_session" });
-    return {
-      user: {
-        ...localUser,
-        name: name?.trim() || localUser.name,
-        email: normalized,
-        authProvider: "email",
-      },
-      token,
-    };
+  isGoogleAvailable(): boolean {
+    return isGoogleAuthAvailable();
   }
-
-  async signInWithEmail({ email, password }: AuthCredentials): Promise<AuthResult> {
-    const normalized = email.trim().toLowerCase();
-    const saved = await getLocalCredential();
-    if (!saved || saved.email !== normalized || saved.password !== password) {
-      throw new Error("Email or password is incorrect.");
-    }
-    const localUser = await getOrCreateLocalUser();
-    await updateUser(localUser.id, { email: normalized, authProvider: "email" });
-    const token = `local-session-${localUser.id}`;
-    await saveAuthToken(token, { provider: "local_session" });
-    return {
-      user: { ...localUser, email: normalized, authProvider: "email" },
-      token,
-    };
+  isGoogleConfigured(): boolean {
+    return isGoogleAuthConfigured();
   }
-
-  /** Whether the auth API URL is set (Twilio path available). */
-  isPhoneAuthAvailable(): boolean {
-    return isOtpAuthConfigured();
+  isFacebookAvailable(): boolean {
+    return isFacebookAuthAvailable();
   }
-
-  async startPhoneOtp(phone: string) {
-    return startOtp(phone);
-  }
-
-  async verifyPhoneOtp(phone: string, code: string, name?: string) {
-    return verifyOtp(phone, code, name);
+  isFacebookConfigured(): boolean {
+    return isFacebookAuthConfigured();
   }
 
   async signInWithGoogle(): Promise<AuthResult> {
-    throw new Error("Google Sign-In is not configured in this build.");
+    const result = await googleSignIn();
+    return { user: result.user, token: result.idToken };
   }
-  async signInWithApple(): Promise<AuthResult> {
-    throw new Error("Apple Sign-In is not configured in this build.");
+
+  async signInWithFacebook(): Promise<AuthResult> {
+    const result = await facebookSignIn();
+    return { user: result.user, token: result.accessToken };
+  }
+
+  async signUpWithEmail(email: string, password: string, name?: string): Promise<AuthResult> {
+    return emailSignUp(email, password, name);
+  }
+
+  async signInWithEmail(email: string, password: string): Promise<AuthResult> {
+    return emailSignIn(email, password);
   }
 
   async signOut(): Promise<void> {
-    await signOutOtp();
+    try {
+      await signOutGoogle();
+    } catch {
+      /* ignore */
+    }
+    try {
+      await signOutFacebook();
+    } catch {
+      /* ignore */
+    }
     await endSession();
     await clearAuthTokens();
-    const localUser = await getOrCreateLocalUser();
-    await updateUser(localUser.id, { authProvider: "none" });
-  }
-
-  async clearLocalAccount(): Promise<void> {
-    await clearLocalCredential();
-    await clearAuthTokens();
+    try {
+      const user = await getOrCreateLocalUser();
+      await updateUser(user.id, { authProvider: "none" });
+    } catch {
+      /* ignore */
+    }
   }
 
   async getSessionToken(): Promise<string | null> {
     return getAccessToken();
+  }
+
+  async isAuthenticated(): Promise<boolean> {
+    const token = await getAuthToken();
+    if (!token) return false;
+    const meta = await getTokenMeta();
+    if (meta?.provider === "google" || meta?.provider === "facebook") return true;
+    if (meta?.provider === "local_session") return true;
+    return token.length > 0;
+  }
+
+  async getAuthenticatedUser(): Promise<User | null> {
+    const ok = await this.isAuthenticated();
+    if (!ok) return null;
+    return getOrCreateLocalUser();
+  }
+
+  async clearSession(): Promise<void> {
+    await clearAuthTokens();
+    try {
+      const user = await getOrCreateLocalUser();
+      await updateUser(user.id, { authProvider: "none" });
+    } catch {
+      /* ignore */
+    }
+  }
+
+  async clearEmailAccount(): Promise<void> {
+    await clearEmailAccount();
   }
 }
 

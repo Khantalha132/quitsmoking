@@ -1,5 +1,5 @@
 import React from "react";
-import { ActivityIndicator, Pressable, Text, View, ViewStyle } from "react-native";
+import { ActivityIndicator, Pressable, Text, ViewStyle } from "react-native";
 import { useAppTheme } from "../../theme/ThemeProvider";
 
 interface ButtonProps {
@@ -13,6 +13,10 @@ interface ButtonProps {
   accessibilityHint?: string;
 }
 
+/**
+ * Theme-aware action button. Text and backgrounds always use design tokens
+ * so labels stay readable in light and dark mode (Save / Cancel / Delete / etc.).
+ */
 export function Button({
   label,
   onPress,
@@ -25,17 +29,24 @@ export function Button({
 }: ButtonProps) {
   const { colors, radius, spacing } = useAppTheme();
 
-  const backgroundColor =
-    variant === "primary"
-      ? colors.primary
-      : variant === "danger"
-      ? colors.danger
-      : variant === "secondary"
-      ? colors.surfaceAlt
-      : colors.surface;
+  let backgroundColor = colors.primary;
+  let textColor = colors.onPrimary;
+  let borderWidth = 0;
+  let borderColor = "transparent";
 
-  const textColor =
-    variant === "primary" || variant === "danger" ? colors.onPrimary : colors.textPrimary;
+  if (variant === "danger") {
+    backgroundColor = colors.danger;
+    textColor = colors.onPrimary;
+  } else if (variant === "secondary") {
+    backgroundColor = colors.surface;
+    textColor = colors.textPrimary;
+    borderWidth = 1.5;
+    borderColor = colors.border;
+  } else if (variant === "ghost") {
+    backgroundColor = "transparent";
+    textColor = colors.primary;
+    borderWidth = 0;
+  }
 
   return (
     <Pressable
@@ -44,7 +55,7 @@ export function Button({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled: !!disabled }}
+      accessibilityState={{ disabled: !!(disabled || loading) }}
       style={({ pressed }) => [
         {
           backgroundColor,
@@ -55,9 +66,9 @@ export function Button({
           justifyContent: "center",
           minHeight: 52,
           width: fullWidth ? "100%" : undefined,
-          opacity: disabled ? 0.5 : pressed ? 0.85 : 1,
-          borderWidth: variant === "ghost" || variant === "secondary" ? 1 : 0,
-          borderColor: colors.border,
+          opacity: disabled ? 0.45 : pressed ? 0.88 : 1,
+          borderWidth,
+          borderColor,
         },
         style,
       ]}
@@ -65,7 +76,16 @@ export function Button({
       {loading ? (
         <ActivityIndicator color={textColor} />
       ) : (
-        <Text style={{ color: textColor, fontSize: 16, fontWeight: "700" }}>{label}</Text>
+        <Text
+          style={{
+            color: textColor,
+            fontSize: 16,
+            fontWeight: "700",
+            letterSpacing: 0.2,
+          }}
+        >
+          {label}
+        </Text>
       )}
     </Pressable>
   );

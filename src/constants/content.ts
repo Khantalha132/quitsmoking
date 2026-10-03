@@ -61,6 +61,9 @@ export const MOTIVATION_REASON_LABELS: Record<MotivationReason, string> = {
   other: "Other",
 };
 
+/** Alias used by onboarding — same as MOTIVATION_REASON_LABELS */
+export const MOTIVATION_LABELS = MOTIVATION_REASON_LABELS;
+
 export const RELAPSE_SUPPORT_MESSAGE =
   "That's okay. One cigarette doesn't erase your progress.";
 

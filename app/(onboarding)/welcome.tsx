@@ -7,10 +7,7 @@ import { Button } from "../../src/components/ui/Button";
 import { useAppTheme } from "../../src/theme/ThemeProvider";
 
 /**
- * First screen after install:
- * - Create account → onboarding questions (habits → why → date → account)
- * - Log in → existing account
- * - Guest → same questions without forced registration
+ * Entry: new users start onboarding then Google; returning users sign in with Google.
  */
 export default function WelcomeScreen() {
   const { colors, spacing } = useAppTheme();
@@ -45,40 +42,30 @@ export default function WelcomeScreen() {
           <Text
             variant="body"
             color="secondary"
-            style={{
-              textAlign: "center",
-              lineHeight: 24,
-              paddingHorizontal: spacing.md,
-            }}
+            style={{ textAlign: "center", lineHeight: 24, paddingHorizontal: spacing.md }}
           >
-            Track progress, beat cravings, save money, and hit milestones — with a
-            plan built around you.
+            Track progress, beat cravings, save money, and hit milestones. Sign in with Google to
+            get started.
           </Text>
         </View>
 
         <View style={{ gap: spacing.md, paddingBottom: spacing.sm }}>
           <Button
-            label="Create account"
+            label="Get started"
             onPress={() => router.push("/(onboarding)/smoking-info")}
-            accessibilityHint="Start onboarding for a new plan"
+            accessibilityHint="Begin onboarding then sign in with Google"
           />
           <Button
-            label="Log in"
+            label="Log in with Google"
             variant="secondary"
             onPress={() => router.push("/auth-login")}
-            accessibilityHint="Sign in with an existing account"
-          />
-          <Button
-            label="Continue as guest"
-            variant="ghost"
-            onPress={() => router.push("/(onboarding)/smoking-info")}
           />
           <Text
             variant="caption"
             color="tertiary"
             style={{ textAlign: "center", marginTop: spacing.xs }}
           >
-            Free to use. Optional Premium removes ads.
+            Free to use. Optional Premium removes ads. Authentication is Google-only.
           </Text>
         </View>
       </View>
