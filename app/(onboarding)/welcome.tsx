@@ -6,9 +6,7 @@ import { Text } from "../../src/components/ui/Text";
 import { Button } from "../../src/components/ui/Button";
 import { useAppTheme } from "../../src/theme/ThemeProvider";
 
-/**
- * Entry: new users start onboarding then Google; returning users sign in with Google.
- */
+/** Entry point for new users and returning users. */
 export default function WelcomeScreen() {
   const { colors, spacing } = useAppTheme();
 
@@ -44,8 +42,8 @@ export default function WelcomeScreen() {
             color="secondary"
             style={{ textAlign: "center", lineHeight: 24, paddingHorizontal: spacing.md }}
           >
-            Track progress, beat cravings, save money, and hit milestones. Sign in with Google to
-            get started.
+            Track progress, beat cravings, save money, and hit milestones. No account is required;
+            your quit plan stays on this device.
           </Text>
         </View>
 
@@ -53,7 +51,7 @@ export default function WelcomeScreen() {
           <Button
             label="Get started"
             onPress={() => router.push("/(onboarding)/smoking-info")}
-            accessibilityHint="Begin onboarding then sign in with Google"
+            accessibilityHint="Set up your quit plan. You can continue without creating an account."
           />
           <Button
             label="Log in"
@@ -65,7 +63,7 @@ export default function WelcomeScreen() {
             color="tertiary"
             style={{ textAlign: "center", marginTop: spacing.xs }}
           >
-            Free to use. Sign in with Google, Facebook, or email. Optional Premium removes ads.
+            Free to use. Accounts are optional. Premium is optional and removes ads.
           </Text>
         </View>
       </View>

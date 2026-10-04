@@ -106,17 +106,20 @@ export async function getBiometricCapability(): Promise<BiometricCapability> {
     );
 
     let securityLevel: BiometricCapability["securityLevel"] = "unknown";
-    if (level === LocalAuthentication.SecurityLevel.NONE) {
+    const SL = LocalAuthentication.SecurityLevel;
+    // Prefer BIOMETRIC_STRONG / BIOMETRIC_WEAK — do not read deprecated SL.BIOMETRIC
+    // (accessing it logs a console warning on current expo-local-authentication).
+    const biometricStrong = (SL as { BIOMETRIC_STRONG?: number }).BIOMETRIC_STRONG;
+    const biometricWeak = (SL as { BIOMETRIC_WEAK?: number }).BIOMETRIC_WEAK;
+    if (level === SL.NONE) {
       securityLevel = "none";
     } else if (
-      // BIOMETRIC / BIOMETRIC_STRONG / BIOMETRIC_WEAK depending on SDK version
-      level === (LocalAuthentication.SecurityLevel as any).BIOMETRIC ||
-      level === (LocalAuthentication.SecurityLevel as any).BIOMETRIC_STRONG ||
-      level === (LocalAuthentication.SecurityLevel as any).BIOMETRIC_WEAK ||
-      (typeof level === "number" && level > LocalAuthentication.SecurityLevel.SECRET)
+      (biometricStrong != null && level === biometricStrong) ||
+      (biometricWeak != null && level === biometricWeak) ||
+      (typeof level === "number" && level > SL.SECRET)
     ) {
       securityLevel = "biometric";
-    } else if (level === LocalAuthentication.SecurityLevel.SECRET) {
+    } else if (level === SL.SECRET) {
       securityLevel = "secret";
     }
 

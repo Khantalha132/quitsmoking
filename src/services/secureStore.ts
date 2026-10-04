@@ -30,7 +30,16 @@ const AUTH_PROVIDER_KEY = "qs.auth.provider";
 const LOCAL_EMAIL_KEY = "qs.local.email";
 const LOCAL_PASSWORD_KEY = "qs.local.password";
 
-export type TokenProvider = "twilio_jwt" | "local_session" | "none";
+export type TokenProvider =
+  | "twilio_jwt"
+  | "local_session"
+  | "google"
+  | "facebook"
+  | "none";
+
+declare const Buffer: {
+  from(value: string, encoding: "base64"): { toString(encoding: "utf8"): string };
+};
 
 export interface StoredTokenMeta {
   /** Unix seconds — JWT exp claim when available */

@@ -95,24 +95,39 @@ export async function canRequestAds(): Promise<boolean> {
 }
 
 function bannerUnitId(ads: any): string {
+  const configuredId =
+    Platform.OS === "ios"
+      ? process.env.EXPO_PUBLIC_ADMOB_IOS_BANNER_UNIT_ID
+      : process.env.EXPO_PUBLIC_ADMOB_ANDROID_BANNER_UNIT_ID ||
+        process.env.EXPO_PUBLIC_ADMOB_BANNER_UNIT_ID;
   return (
-    process.env.EXPO_PUBLIC_ADMOB_BANNER_UNIT_ID ||
+    configuredId ||
     ads.TestIds?.BANNER ||
     "ca-app-pub-3940256099942544/6300978111"
   );
 }
 
 function interstitialUnitId(ads: any): string {
+  const configuredId =
+    Platform.OS === "ios"
+      ? process.env.EXPO_PUBLIC_ADMOB_IOS_INTERSTITIAL_UNIT_ID
+      : process.env.EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL_UNIT_ID ||
+        process.env.EXPO_PUBLIC_ADMOB_INTERSTITIAL_UNIT_ID;
   return (
-    process.env.EXPO_PUBLIC_ADMOB_INTERSTITIAL_UNIT_ID ||
+    configuredId ||
     ads.TestIds?.INTERSTITIAL ||
     "ca-app-pub-3940256099942544/1033173712"
   );
 }
 
 function rewardedUnitId(ads: any): string {
+  const configuredId =
+    Platform.OS === "ios"
+      ? process.env.EXPO_PUBLIC_ADMOB_IOS_REWARDED_UNIT_ID
+      : process.env.EXPO_PUBLIC_ADMOB_ANDROID_REWARDED_UNIT_ID ||
+        process.env.EXPO_PUBLIC_ADMOB_REWARDED_UNIT_ID;
   return (
-    process.env.EXPO_PUBLIC_ADMOB_REWARDED_UNIT_ID ||
+    configuredId ||
     ads.TestIds?.REWARDED ||
     "ca-app-pub-3940256099942544/5224354917"
   );

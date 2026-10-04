@@ -11,7 +11,7 @@ import { useAppTheme } from "../../src/theme/ThemeProvider";
 import { useOnboardingData } from "../../src/features/onboarding/OnboardingContext";
 
 export default function QuitDateScreen() {
-  const { colors, spacing } = useAppTheme();
+  const { spacing } = useAppTheme();
   const { data, update } = useOnboardingData();
   const [mode, setMode] = useState<"today" | "future">("today");
   const [showPicker, setShowPicker] = useState(false);
@@ -21,17 +21,6 @@ export default function QuitDateScreen() {
   const handleQuitToday = () => {
     setMode("today");
     update({ quitDate: new Date().toISOString() });
-  };
-
-  const onPickerChange = (event: { type?: string }, date?: Date) => {
-    // Android closes the dialog after one event
-    if (Platform.OS === "android") {
-      setShowPicker(false);
-      if (event?.type === "dismissed") return;
-    }
-    if (date) {
-      update({ quitDate: date.toISOString() });
-    }
   };
 
   return (
@@ -100,7 +89,15 @@ export default function QuitDateScreen() {
             mode="date"
             display={Platform.OS === "ios" ? "spinner" : "default"}
             minimumDate={new Date()}
-            onChange={onPickerChange}
+            onValueChange={(_event, date) => {
+              if (date) {
+                update({ quitDate: date.toISOString() });
+              }
+              if (Platform.OS === "android") {
+                setShowPicker(false);
+              }
+            }}
+            onDismiss={() => setShowPicker(false)}
           />
         )}
       </View>

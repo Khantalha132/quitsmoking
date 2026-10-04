@@ -1,23 +1,61 @@
 const isProduction = process.env.APP_ENV === "production";
+const buildPlatform = process.env.EAS_BUILD_PLATFORM === "ios" ? "ios" : "android";
+const testAndroidAdMobAppId = "ca-app-pub-3940256099942544~3347511713";
+const testIosAdMobAppId = "ca-app-pub-3940256099942544~1458002511";
+const googleTestAdMobAppIds = new Set([testAndroidAdMobAppId, testIosAdMobAppId]);
 const androidAdMobAppId =
-  process.env.EXPO_PUBLIC_ADMOB_ANDROID_APP_ID ||
-  "ca-app-pub-3940256099942544~3347511713";
+  process.env.EXPO_PUBLIC_ADMOB_ANDROID_APP_ID || testAndroidAdMobAppId;
 const iosAdMobAppId =
-  process.env.EXPO_PUBLIC_ADMOB_IOS_APP_ID ||
-  "ca-app-pub-3940256099942544~1458002511";
+  process.env.EXPO_PUBLIC_ADMOB_IOS_APP_ID || testIosAdMobAppId;
+const androidAdUnitIds = {
+  banner:
+    process.env.EXPO_PUBLIC_ADMOB_ANDROID_BANNER_UNIT_ID ||
+    process.env.EXPO_PUBLIC_ADMOB_BANNER_UNIT_ID,
+  interstitial:
+    process.env.EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL_UNIT_ID ||
+    process.env.EXPO_PUBLIC_ADMOB_INTERSTITIAL_UNIT_ID,
+  rewarded:
+    process.env.EXPO_PUBLIC_ADMOB_ANDROID_REWARDED_UNIT_ID ||
+    process.env.EXPO_PUBLIC_ADMOB_REWARDED_UNIT_ID,
+};
+const iosAdUnitIds = {
+  banner: process.env.EXPO_PUBLIC_ADMOB_IOS_BANNER_UNIT_ID,
+  interstitial: process.env.EXPO_PUBLIC_ADMOB_IOS_INTERSTITIAL_UNIT_ID,
+  rewarded: process.env.EXPO_PUBLIC_ADMOB_IOS_REWARDED_UNIT_ID,
+};
+const targetAdMobAppId = buildPlatform === "ios" ? iosAdMobAppId : androidAdMobAppId;
+const targetAdUnitIds = buildPlatform === "ios" ? iosAdUnitIds : androidAdUnitIds;
+const googleTestAdUnitIds = new Set([
+  "ca-app-pub-3940256099942544/6300978111",
+  "ca-app-pub-3940256099942544/1033173712",
+  "ca-app-pub-3940256099942544/5224354917",
+]);
 const revenueCatKey =
-  process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY ||
-  process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY ||
-  "";
+  buildPlatform === "ios"
+    ? process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY
+    : process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY;
 
-if (isProduction && androidAdMobAppId === "ca-app-pub-3940256099942544~3347511713") {
+if (
+  isProduction &&
+  googleTestAdMobAppIds.has(targetAdMobAppId)
+) {
   throw new Error(
-    "Production build blocked: set EXPO_PUBLIC_ADMOB_ANDROID_APP_ID to your real AdMob App ID."
+    `Production ${buildPlatform} build blocked: set EXPO_PUBLIC_ADMOB_${buildPlatform.toUpperCase()}_APP_ID to your real AdMob App ID.`
   );
+}
+if (isProduction) {
+  const missingAdUnits = Object.entries(targetAdUnitIds)
+    .filter(([, value]) => !value || googleTestAdUnitIds.has(value))
+    .map(([format]) => format);
+  if (missingAdUnits.length > 0) {
+    throw new Error(
+      `Production ${buildPlatform} build blocked: configure real AdMob ${missingAdUnits.join(", ")} unit IDs for ${buildPlatform}; test ad unit IDs are not allowed.`
+    );
+  }
 }
 if (isProduction && !revenueCatKey) {
   throw new Error(
-    "Production build blocked: set EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY so Premium purchases are real."
+    `Production ${buildPlatform} build blocked: set EXPO_PUBLIC_REVENUECAT_${buildPlatform.toUpperCase()}_API_KEY so Premium purchases are verified by the store.`
   );
 }
 
@@ -108,10 +146,14 @@ module.exports = {
       typedRoutes: true,
     },
     extra: {
+      appEnvironment: process.env.APP_ENV || "development",
       monetization: {
         admobConfigured:
-          androidAdMobAppId !== "ca-app-pub-3940256099942544~3347511713",
-        revenueCatConfigured: !!process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY,
+          !googleTestAdMobAppIds.has(targetAdMobAppId) &&
+          Object.values(targetAdUnitIds).every(
+            (unitId) => !!unitId && !googleTestAdUnitIds.has(unitId)
+          ),
+        revenueCatConfigured: !!revenueCatKey,
         googleAuthConfigured: !!process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
         facebookConfigured: !!process.env.EXPO_PUBLIC_FACEBOOK_APP_ID,
       },

@@ -6,10 +6,13 @@
 2. **Smoking info** — cigarettes/day, pack cost, years  
 3. **Motivation** — reasons for quitting  
 4. **Quit date** — when the smoke-free clock starts  
-5. **Account (optional)** — email or continue as guest  
-6. **Home** — Day 0+ dashboard  
+5. **Account (optional)** — Google, Facebook, email, or continue without an account
+6. **Home** — local dashboard with your quit plan and first-day actions
 
-**Log In** → email or **phone SMS** (if auth API configured) → Home (onboarding marked complete).
+Guest progress is stored on the device. Email credentials are also device-local;
+social sign-in currently does not enable cloud sync. Log in with an existing
+device-local email account to resume. The separate phone OTP flow is available
+only when the auth backend is configured.
 
 ## Daily loop
 

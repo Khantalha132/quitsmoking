@@ -15,6 +15,7 @@ describe("craving logging integration", () => {
       outcome: "resisted",
       techniqueUsed: "breathing",
       trigger: "stress",
+      mood: null,
     });
 
     const logs = await getCravingLogs(user.id);
@@ -31,6 +32,7 @@ describe("craving logging integration", () => {
       outcome: "resisted",
       techniqueUsed: null,
       trigger: null,
+      mood: null,
     });
     await addCravingLog(user.id, {
       timestamp: new Date().toISOString(),
@@ -38,6 +40,7 @@ describe("craving logging integration", () => {
       outcome: "smoked",
       techniqueUsed: null,
       trigger: "boredom",
+      mood: null,
     });
 
     const count = await getTodayCravingCount(user.id);

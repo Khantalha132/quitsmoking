@@ -1,7 +1,6 @@
 /**
  * Email + password auth stored on-device in SecureStore.
- * Suitable for offline-first use. Not a cloud account until you add a backend.
- * Passwords never leave the device; no private secrets in env.
+ * Suitable for offline-first use. Passwords never leave the device.
  */
 import {
   clearAuthTokens,
@@ -30,12 +29,9 @@ function validateEmail(email: string): void {
   }
 }
 
-function validatePassword(password: string, forSignUp: boolean): void {
+function validatePassword(password: string): void {
   if (!password || password.length < 8) {
     throw new EmailAuthError("Password must be at least 8 characters.", "WEAK_PASSWORD");
-  }
-  if (forSignUp && password.length > 128) {
-    throw new EmailAuthError("Password is too long.", "WEAK_PASSWORD");
   }
 }
 
@@ -51,18 +47,18 @@ export async function signUpWithEmail(
 ): Promise<EmailAuthResult> {
   const normalized = normalizeEmail(email);
   validateEmail(normalized);
-  validatePassword(password, true);
+  validatePassword(password);
 
   const existing = await getLocalCredential();
-  if (existing && existing.email !== normalized) {
+  if (existing && existing.email === normalized) {
     throw new EmailAuthError(
-      "This device already has an email account. Sign in with that email, or clear the account in Settings.",
+      "This email is already registered on this device. Use Log in instead.",
       "ACCOUNT_EXISTS"
     );
   }
-  if (existing && existing.email === normalized) {
+  if (existing && existing.email !== normalized) {
     throw new EmailAuthError(
-      "An account with this email already exists on this device. Please log in.",
+      `This device already has an account (${existing.email}). Log in with that email, or clear the account in Settings.`,
       "ACCOUNT_EXISTS"
     );
   }
@@ -95,11 +91,23 @@ export async function signInWithEmail(
 ): Promise<EmailAuthResult> {
   const normalized = normalizeEmail(email);
   validateEmail(normalized);
-  validatePassword(password, false);
+  validatePassword(password);
 
   const saved = await getLocalCredential();
-  if (!saved || saved.email !== normalized || saved.password !== password) {
-    throw new EmailAuthError("Email or password is incorrect.", "INVALID_CREDENTIALS");
+  if (!saved) {
+    throw new EmailAuthError(
+      "No email account on this device yet. Tap “Need an account? Register” to create one first.",
+      "NO_ACCOUNT"
+    );
+  }
+  if (saved.email !== normalized) {
+    throw new EmailAuthError(
+      `Wrong email. This device’s account is ${saved.email}.`,
+      "WRONG_EMAIL"
+    );
+  }
+  if (saved.password !== password) {
+    throw new EmailAuthError("Incorrect password. Try again.", "WRONG_PASSWORD");
   }
 
   const localUser = await getOrCreateLocalUser();

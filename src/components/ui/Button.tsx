@@ -13,10 +13,6 @@ interface ButtonProps {
   accessibilityHint?: string;
 }
 
-/**
- * Primary / danger always use solid fill + white label for maximum contrast
- * in light and dark mode (fixes invisible "Log in" on dark screens).
- */
 export function Button({
   label,
   onPress,
@@ -29,24 +25,26 @@ export function Button({
 }: ButtonProps) {
   const { colors, radius, spacing } = useAppTheme();
 
-  let backgroundColor = colors.primary;
-  let textColor = "#FFFFFF";
-  let borderWidth = 0;
-  let borderColor = "transparent";
-
-  if (variant === "danger") {
-    backgroundColor = colors.danger;
-    textColor = "#FFFFFF";
-  } else if (variant === "secondary") {
-    backgroundColor = colors.surface;
-    textColor = colors.textPrimary;
-    borderWidth = 2;
-    borderColor = colors.primary;
-  } else if (variant === "ghost") {
-    backgroundColor = "transparent";
-    textColor = colors.primary;
-    borderWidth = 0;
-  }
+  // Fixed high-contrast colors so labels never disappear in dark mode
+  const styles =
+    variant === "danger"
+      ? { bg: "#E11D48", text: "#FFFFFF", border: "transparent", bw: 0 }
+      : variant === "secondary"
+        ? {
+            bg: colors.surface,
+            text: colors.textPrimary,
+            border: colors.primary,
+            bw: 2,
+          }
+        : variant === "ghost"
+          ? { bg: "transparent", text: colors.primary, border: "transparent", bw: 0 }
+          : {
+              // primary
+              bg: "#059669",
+              text: "#FFFFFF",
+              border: "transparent",
+              bw: 0,
+            };
 
   return (
     <Pressable
@@ -58,7 +56,7 @@ export function Button({
       accessibilityState={{ disabled: !!(disabled || loading) }}
       style={({ pressed }) => [
         {
-          backgroundColor,
+          backgroundColor: styles.bg,
           paddingVertical: 16,
           paddingHorizontal: spacing.xl,
           borderRadius: radius.lg,
@@ -66,19 +64,19 @@ export function Button({
           justifyContent: "center",
           minHeight: 54,
           width: fullWidth ? "100%" : undefined,
-          opacity: disabled ? 0.55 : pressed ? 0.9 : 1,
-          borderWidth,
-          borderColor,
+          opacity: disabled ? 0.5 : pressed ? 0.9 : 1,
+          borderWidth: styles.bw,
+          borderColor: styles.border,
         },
         style,
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={textColor} />
+        <ActivityIndicator color={styles.text} />
       ) : (
         <Text
           style={{
-            color: textColor,
+            color: styles.text,
             fontSize: 17,
             fontWeight: "700",
             letterSpacing: 0.3,

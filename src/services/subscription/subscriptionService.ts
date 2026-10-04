@@ -24,10 +24,13 @@ export const PREMIUM_ENTITLEMENT_ID = "premium";
 
 const STORAGE_KEY = "qs.subscription.state";
 const RC_KEY =
-  process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY ||
-  process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY ||
-  "";
-const IS_PRODUCTION = process.env.APP_ENV === "production";
+  Platform.OS === "ios"
+    ? process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY || ""
+    : Platform.OS === "android"
+      ? process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY || ""
+      : "";
+const APP_ENV = Constants.expoConfig?.extra?.appEnvironment ?? "development";
+const IS_PRODUCTION = APP_ENV === "production";
 
 function isExpoGo(): boolean {
   return Constants.appOwnership === "expo";
@@ -132,6 +135,7 @@ class RevenueCatProvider implements SubscriptionProvider {
 
 class LocalPreviewProvider implements SubscriptionProvider {
   async getState(): Promise<SubscriptionState> {
+    if (IS_PRODUCTION) return stateFromActive(false);
     return (
       (await getSetting<SubscriptionState>(STORAGE_KEY)) ?? {
         isPremium: false,
@@ -202,7 +206,7 @@ export async function getPremiumProductInfo(): Promise<PremiumProductInfo> {
     return {
       ...fallback,
       message:
-        "Billing is not configured. Add EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY and connect product quit_smoking_premium_lifetime.",
+        `Billing is not configured. Add the RevenueCat public SDK key for ${Platform.OS} and connect product ${PREMIUM_PRODUCT_ID}.`,
     };
   }
 

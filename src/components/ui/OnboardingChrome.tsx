@@ -72,7 +72,7 @@ export function OnboardingChrome({
       <View style={{ flex: showBack && !isFirst ? 1.4 : 1 }}>
         <Button
           label={nextLabel}
-          onPress={onNext}
+          onPress={() => onNext?.()}
           disabled={nextDisabled || !onNext}
           loading={nextLoading}
         />

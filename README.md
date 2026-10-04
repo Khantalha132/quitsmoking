@@ -7,7 +7,7 @@ Offline-first mobile app that helps people quit smoking with measurable progress
 | **Stack** | Expo SDK 57 · React Native · TypeScript · Expo Router · SQLite |
 | **Platforms** | Android (primary) · iOS (supported via EAS) |
 | **Monetization** | AdMob (free users) · $4.99 lifetime Premium (RevenueCat + Play Billing) |
-| **Auth** | Local email/password · optional SMS OTP (Twilio Verify via backend) |
+| **Auth** | Google / Facebook sign-in · device-local email/password · optional SMS OTP (Twilio Verify backend) |
 
 ---
 
@@ -24,7 +24,7 @@ Offline-first mobile app that helps people quit smoking with measurable progress
 
 ## Features
 
-- **Onboarding** — smoking profile, motivations, quit date, optional account  
+- **Onboarding** — smoking profile, motivations, quit date, optional account or guest mode
 - **Home dashboard** — live smoke-free timer, savings, milestones, daily actions  
 - **Craving / emergency mode** — breathing, timer, intensity, “I resisted”  
 - **Progress** — streaks, goals (CRUD), achievements, educational health timeline  
@@ -73,7 +73,7 @@ quitsmoking/
 │   ├── components/         # UI, dashboard, ads, craving tools
 │   ├── services/
 │   │   ├── ads/            # AdMob (Expo Go safe)
-│   │   ├── auth/           # Email + OTP + session (JWT in SecureStore)
+│   │   ├── auth/           # Google, Facebook, device-local email, OTP + session
 │   │   ├── database/       # SQLite repositories
 │   │   ├── subscription/   # RevenueCat / local preview
 │   │   └── biometricAuthService.ts
@@ -94,11 +94,13 @@ Copy `.env.example` → `.env`. **Never put Twilio Auth Token or JWT secrets in 
 | Variable | Where | Purpose |
 |----------|--------|---------|
 | `EXPO_PUBLIC_ADMOB_*` | Mobile | AdMob app + unit IDs |
-| `EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY` | Mobile | Public SDK key for Premium |
+| `EXPO_PUBLIC_REVENUECAT_*_API_KEY` | Mobile | Platform-specific public SDK key for Premium |
+| `EXPO_PUBLIC_GOOGLE_*` / `EXPO_PUBLIC_FACEBOOK_*` | Mobile | Optional native sign-in configuration |
 | `EXPO_PUBLIC_AUTH_API_BASE_URL` | Mobile | URL of `backend/` auth API |
 | `TWILIO_*` / `JWT_SECRET` | **backend/.env only** | SMS OTP |
 
-Full list: [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
+Full list and platform-specific production requirements:
+[docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
 ---
 
@@ -129,6 +131,9 @@ npm run typecheck         # tsc --noEmit
 npm test                  # unit tests
 npm run test:integration  # integration tests
 ```
+
+The integration-test SQLite adapter uses Node's built-in `node:sqlite` and
+requires Node.js 22.5 or newer.
 
 Backend (OTP):
 

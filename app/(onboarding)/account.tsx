@@ -14,7 +14,6 @@ import {
   authService,
   GoogleAuthError,
   FacebookAuthError,
-  EmailAuthError,
 } from "../../src/services/auth/authService";
 
 type Mode = "choose" | "email";
@@ -29,6 +28,7 @@ export default function AccountScreen() {
   const [email, setEmail] = useState(data.email || "");
   const [password, setPassword] = useState("");
   const [name, setName] = useState(data.name || "");
+  /** New users should Register first */
   const [isRegister, setIsRegister] = useState(true);
 
   const inputStyle = {
@@ -43,9 +43,27 @@ export default function AccountScreen() {
   } as const;
 
   const afterAuth = async () => {
-    await finalizeOnboarding({ ...data, email: email || data.email, name: name || data.name });
+    await finalizeOnboarding({
+      ...data,
+      email: email || data.email,
+      name: name || data.name,
+    });
     await markCompleted();
     router.replace("/(tabs)/home");
+  };
+
+  const continueWithoutAccount = async () => {
+    setSubmitting(true);
+    setError(null);
+    try {
+      await finalizeOnboarding({ ...data, name: "", email: "" });
+      await markCompleted();
+      router.replace("/(tabs)/home");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "We couldn't save your quit plan. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const withBusy = async (fn: () => Promise<void>) => {
@@ -109,6 +127,13 @@ export default function AccountScreen() {
                 disabled={submitting}
               />
               <Button
+                label="Continue without an account"
+                variant="ghost"
+                onPress={continueWithoutAccount}
+                loading={submitting}
+                disabled={submitting}
+              />
+              <Button
                 label="Back"
                 variant="ghost"
                 onPress={() => router.back()}
@@ -133,9 +158,12 @@ export default function AccountScreen() {
                 disabled={submitting || !canSubmitEmail}
               />
               <Button
-                label="Back to Google · Facebook · Email"
+                label="Back to sign-in options"
                 variant="secondary"
-                onPress={() => setMode("choose")}
+                onPress={() => {
+                  setMode("choose");
+                  setError(null);
+                }}
                 disabled={submitting}
               />
             </>
@@ -153,17 +181,24 @@ export default function AccountScreen() {
                 : "Log in with email"
               : "Create your account"
           }
-          subtitle="Three options: Google, Facebook, or email. Each has a clear login button."
+          subtitle={
+            mode === "email"
+              ? isRegister
+                ? "Create an account on this device. Password stays private on your phone."
+                : "Use the email and password you registered on this device."
+              : "Choose Google, Facebook, or email, or continue without an account. Your quit data stays on this device."
+          }
           onBack={() => (mode === "choose" ? router.back() : setMode("choose"))}
         />
 
         {mode === "choose" ? (
           <Card style={{ gap: spacing.sm }}>
-            <Text variant="bodyMedium">Choose how to sign in</Text>
+            <Text variant="bodyMedium">Your progress, your choice</Text>
             <Text variant="body" color="secondary">
               1. Log in with Google{"\n"}
               2. Log in with Facebook{"\n"}
-              3. Register or log in with email + password
+              3. Register or log in with email + password{"\n"}
+              4. Continue without an account
             </Text>
           </Card>
         ) : (
@@ -196,7 +231,9 @@ export default function AccountScreen() {
             />
             <Button
               label={
-                isRegister ? "Already have an account? Log in" : "Need an account? Register"
+                isRegister
+                  ? "Already registered? Switch to Log in"
+                  : "No account yet? Switch to Register"
               }
               variant="ghost"
               onPress={() => {
@@ -204,6 +241,11 @@ export default function AccountScreen() {
                 setError(null);
               }}
             />
+            {!isRegister ? (
+              <Text variant="caption" color="secondary">
+                First time? You must Register once on this device before Log in works.
+              </Text>
+            ) : null}
           </View>
         )}
 

@@ -47,6 +47,7 @@ export default function ProfileScreen() {
   const { showToast } = useToast();
   const [profile, setProfile] = useState<SmokingProfile | null>(null);
   const [plan, setPlan] = useState<QuitPlan | null>(null);
+  const isSignedIn = !!user && user.authProvider !== "none";
 
   useFocusEffect(
     useCallback(() => {
@@ -88,20 +89,30 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        {user?.authProvider !== "email" ? (
+        {!isSignedIn ? (
           <Pressable onPress={() => router.push("/auth-login" as any)}>
             <Card style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
               <View style={{ flex: 1 }}>
-                <Text variant="bodyMedium">Sign in to your account</Text>
-                <Text variant="caption" color="secondary">Securely access your local account on this device.</Text>
+                <Text variant="bodyMedium">Sign in or create an account</Text>
+                <Text variant="caption" color="secondary">
+                  Your quit data stays on this device; cloud sync is not enabled.
+                </Text>
               </View>
               <ChevronRight size={18} color={colors.textTertiary} />
             </Card>
           </Pressable>
         ) : null}
 
-        {user?.authProvider === "email" ? (
-          <Button label="Sign Out" variant="secondary" onPress={async () => { await authService.signOut(); await reload(); showToast("Signed out.", "info"); }} />
+        {isSignedIn ? (
+          <Button
+            label="Sign Out"
+            variant="secondary"
+            onPress={async () => {
+              await authService.signOut();
+              await reload();
+              showToast("Signed out. Your local quit data is still here.", "info");
+            }}
+          />
         ) : null}
 
         {!user?.isPremium && (

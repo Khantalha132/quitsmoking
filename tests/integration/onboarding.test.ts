@@ -35,6 +35,9 @@ describe("onboarding integration", () => {
       quitDate: new Date("2026-01-01T00:00:00.000Z").toISOString(),
       name: "Jordan",
       email: "jordan@example.com",
+      previousQuitAttempts: 0,
+      primaryTriggers: [],
+      dailyMotivationGoal: "",
     };
 
     await finalizeOnboarding(data);
@@ -63,6 +66,9 @@ describe("onboarding integration", () => {
       quitDate: new Date().toISOString(),
       name: "",
       email: "",
+      previousQuitAttempts: 0,
+      primaryTriggers: [],
+      dailyMotivationGoal: "",
     };
 
     await expect(finalizeOnboarding(data)).resolves.not.toThrow();
