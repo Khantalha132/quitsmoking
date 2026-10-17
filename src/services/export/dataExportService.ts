@@ -6,6 +6,7 @@ import { getSmokingProfile } from "../database/smokingProfileRepository";
 import { getAllQuitPlans } from "../database/quitPlanRepository";
 import { getAllAchievements } from "../database/achievementsRepository";
 import { getSavingsGoals } from "../database/savingsGoalRepository";
+import { getGoals } from "../database/goalsRepository";
 import type { User } from "../../types/models";
 
 /**
@@ -14,7 +15,7 @@ import type { User } from "../../types/models";
  * (e.g. via expo-file-system + expo-sharing) and presenting a share sheet.
  */
 export async function buildDataExport(user: User) {
-  const [profile, plans, cigaretteLogs, cravingLogs, relapses, journalEntries, achievements, savingsGoals] =
+  const [profile, plans, cigaretteLogs, cravingLogs, relapses, journalEntries, achievements, savingsGoals, goals] =
     await Promise.all([
       getSmokingProfile(user.id),
       getAllQuitPlans(user.id),
@@ -24,6 +25,7 @@ export async function buildDataExport(user: User) {
       getJournalEntries(user.id),
       getAllAchievements(),
       getSavingsGoals(user.id),
+      getGoals(user.id, { status: "all" }),
     ]);
 
   return {
@@ -37,5 +39,6 @@ export async function buildDataExport(user: User) {
     journalEntries,
     achievements: achievements.filter((a) => a.unlockedAt),
     savingsGoals,
+    goals,
   };
 }

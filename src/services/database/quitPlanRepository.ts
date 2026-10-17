@@ -54,16 +54,19 @@ export async function getBestStreakSeconds(userId: string): Promise<number> {
  */
 export async function startNewQuitPlan(userId: string, quitDate: string): Promise<QuitPlan> {
   const db = await getDb();
-  await db.runAsync("UPDATE quit_plans SET active = 0 WHERE user_id = ? AND active = 1;", [
-    userId,
-  ]);
-
   const id = generateId();
   const createdAt = new Date().toISOString();
-  await db.runAsync(
-    `INSERT INTO quit_plans (id, user_id, quit_date, created_at, active) VALUES (?, ?, ?, ?, 1);`,
-    [id, userId, quitDate, createdAt]
-  );
+  // Deactivate + insert atomically so a crash in between can never leave
+  // the user with zero active plans (which would blank the dashboard).
+  await db.withTransactionAsync(async () => {
+    await db.runAsync("UPDATE quit_plans SET active = 0 WHERE user_id = ? AND active = 1;", [
+      userId,
+    ]);
+    await db.runAsync(
+      `INSERT INTO quit_plans (id, user_id, quit_date, created_at, active) VALUES (?, ?, ?, ?, 1);`,
+      [id, userId, quitDate, createdAt]
+    );
+  });
   return { id, userId, quitDate, createdAt, active: true };
 }
 

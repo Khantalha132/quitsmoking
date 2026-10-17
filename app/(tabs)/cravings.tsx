@@ -58,14 +58,14 @@ export default function CravingsScreen() {
       const day = new Date();
       day.setDate(day.getDate() - i);
       const label = day.toLocaleDateString(undefined, { weekday: "short" }).slice(0, 2);
-      const count = recent.filter((c) => {
+      const count = allCravingLogs.filter((c) => {
         const d = new Date(c.timestamp);
         return d.toDateString() === day.toDateString();
       }).length;
       buckets.push({ label, value: count });
     }
     return buckets;
-  }, [recent]);
+  }, [allCravingLogs]);
 
   // Combines craving-log triggers with relapse triggers per the
   // Product Feature Expansion Plan §9: relapse data should sharpen

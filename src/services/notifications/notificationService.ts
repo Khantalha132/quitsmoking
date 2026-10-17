@@ -83,7 +83,10 @@ export async function configureAndroidChannel(): Promise<void> {
 
 function parseTime(hhmm: string): { hour: number; minute: number } {
   const [h, m] = hhmm.split(":").map((x: string) => parseInt(x, 10));
-  return { hour: h || 8, minute: m || 0 };
+  // `h || 8` would turn a valid midnight (00:xx) into 08:xx, so test for NaN.
+  const hour = Number.isNaN(h) || h < 0 || h > 23 ? 8 : h;
+  const minute = Number.isNaN(m) || m < 0 || m > 59 ? 0 : m;
+  return { hour, minute };
 }
 
 export async function applyNotificationSettings(
@@ -94,6 +97,13 @@ export async function applyNotificationSettings(
   if (!Notifications) return;
 
   try {
+    // Turning reminders off must always clear what is already scheduled,
+    // and must not pop a permission prompt just to cancel.
+    if (!settings.morningMotivationEnabled) {
+      await Notifications.cancelAllScheduledNotificationsAsync();
+      return;
+    }
+
     await configureAndroidChannel();
     const granted = await requestNotificationPermissions();
     if (!granted) return;

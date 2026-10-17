@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useFocusEffect } from "expo-router";
 import { getDashboardStats, DashboardStats } from "../services/statsService";
 
 /**
@@ -10,11 +11,31 @@ export function useDashboardStats(userId: string | undefined) {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
   const refresh = useCallback(async () => {
     if (!userId) return;
-    const result = await getDashboardStats(userId);
-    setStats(result);
+    try {
+      const result = await getDashboardStats(userId);
+      if (mounted.current) setStats(result);
+    } catch {
+      /* keep the last good stats; next tick retries */
+    }
   }, [userId]);
+
+  // Tabs stay mounted, so logging a cigarette/relapse and coming back would
+  // otherwise show stale numbers for up to 30s. Re-fetch on every focus.
+  useFocusEffect(
+    useCallback(() => {
+      refresh();
+    }, [refresh])
+  );
 
   useEffect(() => {
     if (!userId) return;

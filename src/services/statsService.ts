@@ -54,7 +54,6 @@ export async function getDashboardStats(userId: string): Promise<DashboardStats>
   });
   const cigarettesAvoided = subtractRelapsedCigarettes(rawAvoided, logsSincePlan.length);
 
-  const perCig = costPerCigarette(profile.packCost, profile.cigarettesPerPack);
   const moneySaved = getMoneySavedBreakdown(
     profile.cigarettesPerDay,
     profile.packCost,
@@ -137,24 +136,31 @@ export async function getRangeStats(userId: string, range: StatsRangeKey): Promi
     repoGetBestStreak(userId),
   ]);
 
-  const cigarettesSmoked = cigLogs.filter((l) => l.isRelapse).length;
+  // Every logged cigarette counts as smoked, whether or not it reset the
+  // streak (relapse flow also writes a cigarette log, so no double count).
+  const cigarettesSmoked = cigLogs.length;
 
   let cigarettesAvoided = 0;
   let currentStreakDays = 0;
+  let perCig = 0;
   if (plan && profile) {
-    const elapsed = getElapsedDuration(plan.quitDate);
     currentStreakDays = getCurrentStreakDays(plan.quitDate);
-    const avoidedSinceQuit = estimateCigarettesAvoided(
-      profile.cigarettesPerDay,
-      elapsed.totalSeconds
-    );
-    cigarettesAvoided = subtractRelapsedCigarettes(
-      avoidedSinceQuit,
-      cigLogs.filter((l) => l.isRelapse).length
-    );
+    perCig = costPerCigarette(profile.packCost, profile.cigarettesPerPack);
+
+    // "Avoided" is scoped to the selected range: only the part of the range
+    // that overlaps the active plan counts, so Today/Week/Month/Year/All differ.
+    const now = Date.now();
+    const planStart = new Date(plan.quitDate).getTime();
+    const rangeStart = bounds ? new Date(bounds.from).getTime() : planStart;
+    const windowStart = Math.max(planStart, rangeStart);
+    const windowSeconds = Math.max(0, Math.floor((now - windowStart) / 1000));
+    const avoidedInWindow = estimateCigarettesAvoided(profile.cigarettesPerDay, windowSeconds);
+    const smokedInWindow = cigLogs.filter(
+      (l) => new Date(l.timestamp).getTime() >= windowStart
+    ).length;
+    cigarettesAvoided = subtractRelapsedCigarettes(avoidedInWindow, smokedInWindow);
   }
 
-  const perCig = profile ? costPerCigarette(profile.packCost, profile.cigarettesPerPack) : 0;
   const moneySaved = Math.round(cigarettesAvoided * perCig * 100) / 100;
 
   return {

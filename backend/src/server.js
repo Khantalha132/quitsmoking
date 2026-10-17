@@ -40,6 +40,9 @@ required("JWT_SECRET", JWT_SECRET);
 
 const client = twilio(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN);
 const app = express();
+// Behind a reverse proxy/load balancer req.ip would otherwise be the proxy,
+// collapsing every client into one rate-limit bucket.
+if (process.env.TRUST_PROXY) app.set("trust proxy", Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
 
 app.use(
   cors({
@@ -79,6 +82,7 @@ function normalizePhone(raw) {
 function signSession(phone) {
   return jwt.sign({ sub: phone, phone, provider: "twilio_verify" }, JWT_SECRET, {
     expiresIn: JWT_EXPIRES_IN,
+    algorithm: "HS256",
   });
 }
 
@@ -87,7 +91,7 @@ function authMiddleware(req, res, next) {
   const token = header.startsWith("Bearer ") ? header.slice(7) : null;
   if (!token) return res.status(401).json({ error: "Missing authorization token." });
   try {
-    req.user = jwt.verify(token, JWT_SECRET);
+    req.user = jwt.verify(token, JWT_SECRET, { algorithms: ["HS256"] });
     next();
   } catch {
     return res.status(401).json({ error: "Session expired or invalid. Please log in again." });

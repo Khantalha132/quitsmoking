@@ -65,9 +65,9 @@ export default function JournalEntryScreen() {
     setSubmitting(true);
     try {
       if (id) {
-        await updateJournalEntry(id, { title, body, mood, tags });
+        await updateJournalEntry(id, { title: title.trim() || "Untitled", body, mood, tags });
       } else {
-        await createJournalEntry(user.id, { title: title || "Untitled", body, mood, tags });
+        await createJournalEntry(user.id, { title: title.trim() || "Untitled", body, mood, tags });
       }
       showToast(id ? "Journal entry updated." : "Journal entry saved.");
       // Light monetization: interstitial after a natural completion moment.

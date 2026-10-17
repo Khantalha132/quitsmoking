@@ -30,6 +30,11 @@ function fromRow(row: Row): Achievement {
 /** Ensures every static achievement definition has a corresponding row. */
 let seedPromise: Promise<void> | null = null;
 
+/** Call after wiping the achievements table so the next read re-seeds it. */
+export function resetAchievementsSeedCache(): void {
+  seedPromise = null;
+}
+
 export async function ensureAchievementsSeeded(): Promise<void> {
   if (seedPromise) return seedPromise;
   seedPromise = (async () => {

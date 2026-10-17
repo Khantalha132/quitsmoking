@@ -21,6 +21,8 @@ import { getTodayMotivationalMessage } from "../../src/constants/content";
 import { buildDataExport } from "../../src/services/export/dataExportService";
 import { deleteAllUserData } from "../../src/services/database/userRepository";
 import { resetDatabase } from "../../src/services/database/client";
+import { resetAchievementsSeedCache } from "../../src/services/database/achievementsRepository";
+import { authService } from "../../src/services/auth/authService";
 import {
   authenticateWithBiometrics,
   confirmSensitiveAction,
@@ -132,8 +134,15 @@ export default function SettingsScreen() {
           text: "Reset",
           style: "destructive",
           onPress: async () => {
-            await resetDatabase();
-            router.replace("/(onboarding)/welcome");
+            try {
+              await resetDatabase();
+              // The achievements table was wiped; drop the cached "already
+              // seeded" flag so it is repopulated on next read.
+              resetAchievementsSeedCache();
+              router.replace("/(onboarding)/welcome");
+            } catch {
+              Alert.alert("Reset failed", "We couldn't reset your progress. Please try again.");
+            }
           },
         },
       ]
@@ -155,8 +164,18 @@ export default function SettingsScreen() {
               force: true,
             });
             if (!ok) return;
-            await deleteAllUserData();
-            router.replace("/(onboarding)/welcome");
+            try {
+              await deleteAllUserData();
+              resetAchievementsSeedCache();
+              // Also wipe secure-store credentials/tokens. Otherwise the
+              // deleted account's email/password lingers and blocks sign-up
+              // ("account already exists") and the session looks signed in.
+              await authService.signOut();
+              await authService.clearEmailAccount();
+              router.replace("/(onboarding)/welcome");
+            } catch {
+              Alert.alert("Delete failed", "We couldn't delete your data. Please try again.");
+            }
           },
         },
       ]

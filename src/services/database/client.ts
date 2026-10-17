@@ -1,6 +1,7 @@
 import * as SQLite from "expo-sqlite";
 
 let dbInstance: SQLite.SQLiteDatabase | null = null;
+let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
 /**
  * Returns a singleton SQLite connection, opening and migrating the database
@@ -9,11 +10,23 @@ let dbInstance: SQLite.SQLiteDatabase | null = null;
  */
 export async function getDb(): Promise<SQLite.SQLiteDatabase> {
   if (dbInstance) return dbInstance;
-  dbInstance = await SQLite.openDatabaseAsync("quitsmoking.db");
-  await dbInstance.execAsync("PRAGMA journal_mode = WAL;");
-  await migrate(dbInstance);
-  await dbInstance.execAsync("PRAGMA foreign_keys = ON;");
-  return dbInstance;
+  // Memoise the in-flight open so concurrent callers (e.g. Promise.all in
+  // getDashboardStats) share one connection and one migration run instead
+  // of each opening its own handle and racing the schema migration.
+  if (!dbPromise) {
+    dbPromise = (async () => {
+      const db = await SQLite.openDatabaseAsync("quitsmoking.db");
+      await db.execAsync("PRAGMA journal_mode = WAL;");
+      await migrate(db);
+      await db.execAsync("PRAGMA foreign_keys = ON;");
+      dbInstance = db;
+      return db;
+    })().catch((err) => {
+      dbPromise = null;
+      throw err;
+    });
+  }
+  return dbPromise;
 }
 
 const SCHEMA_VERSION = 5;

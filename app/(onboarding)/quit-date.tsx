@@ -30,7 +30,12 @@ export default function QuitDateScreen() {
         <View style={{ gap: spacing.sm }}>
           <Button
             label="Next"
-            onPress={() => router.push("/(onboarding)/account")}
+            onPress={() => {
+              // DEFAULTS.quitDate is captured at app launch, so refresh it for
+              // "Quit today" or the clock would start hours in the past.
+              if (mode === "today") update({ quitDate: new Date().toISOString() });
+              router.push("/(onboarding)/account");
+            }}
           />
           <Button label="Back" variant="secondary" onPress={() => router.back()} />
         </View>

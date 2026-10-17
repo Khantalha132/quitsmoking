@@ -125,10 +125,9 @@ export async function updateGoal(
   if (patch.status !== undefined) {
     fields.push("status = ?");
     values.push(patch.status);
-    if (patch.status === "completed") {
-      fields.push("completed_at = ?");
-      values.push(new Date().toISOString());
-    }
+    // Keep completed_at in sync: set on completion, clear on resume/pause.
+    fields.push("completed_at = ?");
+    values.push(patch.status === "completed" ? new Date().toISOString() : null);
   }
   if (patch.reminderTime !== undefined) {
     fields.push("reminder_time = ?");
