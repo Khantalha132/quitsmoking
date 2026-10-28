@@ -1,6 +1,7 @@
 /**
  * Email + password auth stored on-device in SecureStore.
- * Suitable for offline-first use. Passwords never leave the device.
+ * Suitable for offline-first use. Passwords never leave the device
+ * and are stored as a salted hash (never plaintext).
  */
 import {
   clearAuthTokens,
@@ -8,6 +9,8 @@ import {
   getLocalCredential,
   saveAuthToken,
   saveLocalCredential,
+  verifyLocalPassword,
+  verifyPassword,
 } from "../secureStore";
 import { getOrCreateLocalUser, updateUser } from "../database/userRepository";
 import type { User } from "../../types/models";
@@ -64,6 +67,7 @@ export async function signUpWithEmail(
   }
 
   const localUser = await getOrCreateLocalUser();
+  // saveLocalCredential hashes the password before storing
   await saveLocalCredential(normalized, password);
   await updateUser(localUser.id, {
     name: name?.trim() || localUser.name,
@@ -106,8 +110,15 @@ export async function signInWithEmail(
       "WRONG_EMAIL"
     );
   }
-  if (saved.password !== password) {
+
+  const ok = verifyPassword(password, saved.passwordHash);
+  if (!ok) {
     throw new EmailAuthError("Incorrect password. Try again.", "WRONG_PASSWORD");
+  }
+
+  // Optional: re-hash if this was a legacy plaintext entry (migration)
+  if (!saved.passwordHash.startsWith("v1$")) {
+    await saveLocalCredential(normalized, password);
   }
 
   const localUser = await getOrCreateLocalUser();

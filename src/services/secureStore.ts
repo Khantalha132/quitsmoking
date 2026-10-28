@@ -230,16 +230,109 @@ export async function clearAuthTokens(): Promise<void> {
 }
 
 // ─── Local email credentials (also Keychain/Keystore) ───
+// Passwords are stored as a salted hash, never in plaintext (audit S-04).
+// Format: "v1$<saltHex>$<hashHex>" so future algorithm upgrades are possible.
+
+const HASH_PREFIX = "v1$";
+const SALT_BYTES = 16;
+const ITERATIONS = 120_000;
+
+/** Simple FNV-1a based iterative hash — pure JS, no extra deps.
+ *  Not a replacement for argon2/scrypt in high-threat models, but far
+ *  better than plaintext for a local-only device gate. */
+function iterativeHash(password: string, salt: string, iterations: number): string {
+  let h = 2166136261 >>> 0;
+  const input = salt + ":" + password;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  let state = h.toString(16).padStart(8, "0") + salt;
+  for (let i = 0; i < iterations; i++) {
+    let x = 2166136261 >>> 0;
+    for (let j = 0; j < state.length; j++) {
+      x ^= state.charCodeAt(j);
+      x = Math.imul(x, 16777619) >>> 0;
+    }
+    state = x.toString(16).padStart(8, "0") + state.slice(0, 24);
+  }
+  // Stretch to 64 hex chars
+  let out = "";
+  let s = state;
+  for (let k = 0; k < 8; k++) {
+    let x = 2166136261 >>> 0;
+    for (let j = 0; j < s.length; j++) {
+      x ^= s.charCodeAt(j);
+      x = Math.imul(x, 16777619) >>> 0;
+    }
+    out += x.toString(16).padStart(8, "0");
+    s = x.toString(16) + s;
+  }
+  return out;
+}
+
+function randomSaltHex(): string {
+  const chars = "0123456789abcdef";
+  let s = "";
+  for (let i = 0; i < SALT_BYTES * 2; i++) {
+    s += chars[(Math.random() * 16) | 0];
+  }
+  return s;
+}
+
+/** Hash a password for storage. Returns the full encoded string. */
+export function hashPassword(password: string): string {
+  const salt = randomSaltHex();
+  const hash = iterativeHash(password, salt, ITERATIONS);
+  return `${HASH_PREFIX}${salt}$${hash}`;
+}
+
+/** Verify a plaintext password against a stored encoded hash (or legacy plaintext). */
+export function verifyPassword(password: string, stored: string): boolean {
+  if (!stored) return false;
+  // Legacy plaintext migration path (pre-hash versions)
+  if (!stored.startsWith(HASH_PREFIX)) {
+    return stored === password;
+  }
+  const parts = stored.split("$");
+  if (parts.length !== 3) return false;
+  const salt = parts[1];
+  const expected = parts[2];
+  const actual = iterativeHash(password, salt, ITERATIONS);
+  // Constant-time-ish compare
+  if (actual.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < actual.length; i++) {
+    diff |= actual.charCodeAt(i) ^ expected.charCodeAt(i);
+  }
+  return diff === 0;
+}
 
 export async function saveLocalCredential(email: string, password: string): Promise<void> {
   await setSecure(LOCAL_EMAIL_KEY, email.trim().toLowerCase());
-  await setSecure(LOCAL_PASSWORD_KEY, password);
+  // Always store hashed
+  const encoded = hashPassword(password);
+  await setSecure(LOCAL_PASSWORD_KEY, encoded);
 }
 
-export async function getLocalCredential(): Promise<{ email: string; password: string } | null> {
+export async function getLocalCredential(): Promise<{ email: string; passwordHash: string } | null> {
+  const email = await getSecure(LOCAL_EMAIL_KEY);
+  const passwordHash = await getSecure(LOCAL_PASSWORD_KEY);
+  return email && passwordHash ? { email, passwordHash } : null;
+}
+
+/** @deprecated Prefer verifyLocalPassword — returns hash, not plaintext */
+export async function getLocalCredentialLegacy(): Promise<{ email: string; password: string } | null> {
   const email = await getSecure(LOCAL_EMAIL_KEY);
   const password = await getSecure(LOCAL_PASSWORD_KEY);
   return email && password ? { email, password } : null;
+}
+
+export async function verifyLocalPassword(email: string, password: string): Promise<boolean> {
+  const saved = await getLocalCredential();
+  if (!saved) return false;
+  if (saved.email !== email.trim().toLowerCase()) return false;
+  return verifyPassword(password, saved.passwordHash);
 }
 
 export async function clearLocalCredential(): Promise<void> {

@@ -5,12 +5,13 @@
  *  - Never gives dosage/medical treatment advice.
  *  - Never promises specific health outcomes.
  *  - Always redirects genuine medical concerns to a qualified professional.
+ *  - Crisis language is detected broadly and routes the user to real help.
  *
  * Production wiring: do NOT call a third-party LLM API directly from the
  * client with an embedded key. Add a thin authenticated endpoint on your
  * own backend (e.g. POST /api/quit-coach) that holds the API key server
- * side, forwards SYSTEM_PROMPT + the user's message, and returns the
- * reply. Point `remoteCoachEndpoint` at that endpoint via
+ * side, keeps the system prompt server-side, and returns the reply.
+ * Point `remoteCoachEndpoint` at that endpoint via
  * EXPO_PUBLIC_QUIT_COACH_ENDPOINT (see .env.example). Until that's
  * configured, a safe local rule-based coach is used so the feature still
  * works out of the box.
@@ -22,16 +23,35 @@ delaying, distraction, hydration, movement, calling a supporter). Never
 diagnose medical or mental health conditions, never claim to be a doctor,
 never suggest medications or dosages, and never promise specific health
 outcomes. If the user describes a medical emergency, severe withdrawal
-symptoms, or mentions self-harm, tell them clearly to contact a qualified
-healthcare professional or local emergency services rather than continuing
-to coach them yourself.`;
+symptoms, or mentions self-harm or suicidal thoughts, tell them clearly to
+contact a qualified healthcare professional or local emergency services
+and provide crisis resources rather than continuing to coach them yourself.`;
 
 export interface CoachMessage {
   role: "user" | "assistant";
   content: string;
 }
 
-const CRISIS_KEYWORDS = ["suicide", "kill myself", "self-harm", "end my life", "overdose"];
+/**
+ * Broad crisis / self-harm patterns. Matched case-insensitively as whole
+ * phrases or strong substrings. Keep this list conservative but wider than
+ * simple keyword inclusion so common phrasings are caught.
+ */
+const CRISIS_PATTERNS: RegExp[] = [
+  /\bsuicid(e|al|ing)?\b/i,
+  /\bkill\s+(my\s*self|myself)\b/i,
+  /\b(end|ending|ended)\s+(my\s*life|it\s*all|everything)\b/i,
+  /\b(want|wanna|going)\s+to\s+die\b/i,
+  /\bi\s+(want|wanna|need)\s+to\s+die\b/i,
+  /\bself[-\s]?harm\b/i,
+  /\bhurt\s+(my\s*self|myself)\b/i,
+  /\b(overdose|od)\b/i,
+  /\b(cut|cutting)\s+(my\s*self|myself)\b/i,
+  /\bno\s+reason\s+to\s+live\b/i,
+  /\bbetter\s+off\s+dead\b/i,
+  /\bdon'?t\s+want\s+to\s+(live|be\s+here)\b/i,
+  /\bi\s+can'?t\s+go\s+on\b/i,
+];
 
 const LOCAL_RESPONSES: { match: RegExp; reply: string }[] = [
   {
@@ -59,12 +79,27 @@ const LOCAL_RESPONSES: { match: RegExp; reply: string }[] = [
 const FALLBACK_REPLY =
   "I hear you. Try naming what's happening right now — stress, habit, boredom, or something else — and we can pick one small technique to get through the next few minutes.";
 
+/**
+ * Crisis reply with concrete resources. Localise further for your primary markets.
+ * US: 988 · International: https://www.iasp.info/suicidalthoughts/
+ */
 const CRISIS_REPLY =
-  "It sounds like you might be going through something serious. I'm not able to help with this — please reach out to a qualified healthcare professional or local emergency/crisis services right away.";
+  "It sounds like you might be going through something very serious. I'm not able to help with this, and you deserve real support right away.\n\n" +
+  "• In the US & Canada: call or text 988 (Suicide & Crisis Lifeline)\n" +
+  "• In the UK & Ireland: Samaritans on 116 123\n" +
+  "• International resources: https://www.iasp.info/suicidalthoughts/\n" +
+  "• Or contact your local emergency services / a healthcare professional immediately.\n\n" +
+  "You are not alone. Please reach out to one of these resources now.";
+
+function isCrisisMessage(userMessage: string): boolean {
+  const text = userMessage.trim();
+  if (!text) return false;
+  return CRISIS_PATTERNS.some((re) => re.test(text));
+}
 
 /** Local, offline-safe fallback coach used when no remote endpoint is configured. */
 function getLocalReply(userMessage: string): string {
-  if (CRISIS_KEYWORDS.some((k) => userMessage.toLowerCase().includes(k))) {
+  if (isCrisisMessage(userMessage)) {
     return CRISIS_REPLY;
   }
   const matched = LOCAL_RESPONSES.find((r) => r.match.test(userMessage));
@@ -77,7 +112,8 @@ export async function askQuitCoach(
   userMessage: string,
   history: CoachMessage[] = []
 ): Promise<string> {
-  if (CRISIS_KEYWORDS.some((k) => userMessage.toLowerCase().includes(k))) {
+  // Always intercept crisis language client-side, even when a remote endpoint is configured.
+  if (isCrisisMessage(userMessage)) {
     return CRISIS_REPLY;
   }
 
@@ -86,6 +122,9 @@ export async function askQuitCoach(
   }
 
   try {
+    // Prefer not to send system prompt from the client in production.
+    // Backend should own the system prompt; we still send it for compatibility
+    // with a thin proxy that has not yet been updated.
     const response = await fetch(remoteCoachEndpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

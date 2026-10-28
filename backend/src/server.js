@@ -7,6 +7,12 @@
  *   POST /auth/session/refresh  (Authorization: Bearer <token>)
  *
  * Run:  cp .env.example .env  → fill Twilio + JWT_SECRET → npm install → npm run dev
+ *
+ * Hardening notes (audit S-01 / S-06):
+ *  - Per-IP and per-phone rate limits to reduce SMS pumping
+ *  - JWT_SECRET minimum length check
+ *  - CORS restricted when CORS_ORIGINS is set
+ *  - Short-lived tokens recommended; refresh exists but should be paired with revocation in production
  */
 import "dotenv/config";
 import express from "express";
@@ -21,9 +27,11 @@ const {
   TWILIO_AUTH_TOKEN,
   TWILIO_VERIFY_SERVICE_SID,
   JWT_SECRET,
-  JWT_EXPIRES_IN = "30d",
-  CORS_ORIGINS = "*",
+  JWT_EXPIRES_IN = "7d", // shortened from 30d; still renewable via /refresh
+  CORS_ORIGINS = "",
   NODE_ENV = "development",
+  // Optional allow-list of E.164 country prefixes, e.g. "+1,+44,+61"
+  ALLOWED_COUNTRY_PREFIXES = "",
 } = process.env;
 
 function required(name, value) {
@@ -38,36 +46,35 @@ required("TWILIO_AUTH_TOKEN", TWILIO_AUTH_TOKEN);
 required("TWILIO_VERIFY_SERVICE_SID", TWILIO_VERIFY_SERVICE_SID);
 required("JWT_SECRET", JWT_SECRET);
 
+if (String(JWT_SECRET).length < 32) {
+  console.error(
+    "[auth-api] JWT_SECRET must be at least 32 characters. Generate with: openssl rand -hex 32"
+  );
+  process.exit(1);
+}
+
 const client = twilio(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN);
 const app = express();
+
 // Behind a reverse proxy/load balancer req.ip would otherwise be the proxy,
 // collapsing every client into one rate-limit bucket.
-if (process.env.TRUST_PROXY) app.set("trust proxy", Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
+if (process.env.TRUST_PROXY) {
+  app.set("trust proxy", Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
+}
+
+const corsOrigin =
+  !CORS_ORIGINS || CORS_ORIGINS === "*"
+    ? NODE_ENV === "production"
+      ? false // fail closed in production if not configured
+      : true
+    : CORS_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean);
 
 app.use(
   cors({
-    origin: CORS_ORIGINS === "*" ? true : CORS_ORIGINS.split(",").map((s) => s.trim()),
+    origin: corsOrigin,
   })
 );
 app.use(express.json({ limit: "32kb" }));
-
-const startLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000,
-  max: 8,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: "Too many verification attempts. Try again later." },
-  keyGenerator: (req) => `${req.ip}:${normalizePhone(req.body?.phone) || "unknown"}`,
-});
-
-const verifyLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 12,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: "Too many code attempts. Try again later." },
-  keyGenerator: (req) => `${req.ip}:${normalizePhone(req.body?.phone) || "unknown"}`,
-});
 
 /** E.164-ish normalization: digits only, require leading + */
 function normalizePhone(raw) {
@@ -78,6 +85,44 @@ function normalizePhone(raw) {
   if (!/^\+[1-9]\d{7,14}$/.test(digits)) return null;
   return digits;
 }
+
+const allowedPrefixes = ALLOWED_COUNTRY_PREFIXES
+  ? ALLOWED_COUNTRY_PREFIXES.split(",").map((s) => s.trim()).filter(Boolean)
+  : null;
+
+function isAllowedCountry(phone) {
+  if (!allowedPrefixes || allowedPrefixes.length === 0) return true;
+  return allowedPrefixes.some((p) => phone.startsWith(p));
+}
+
+// Per-IP global limit (SMS-pumping defence)
+const ipStartLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many verification requests from this network. Try again later." },
+  keyGenerator: (req) => req.ip || "unknown",
+});
+
+// Per phone+IP (existing behaviour, tightened)
+const startLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many verification attempts for this number. Try again later." },
+  keyGenerator: (req) => `${req.ip}:${normalizePhone(req.body?.phone) || "unknown"}`,
+});
+
+const verifyLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many code attempts. Try again later." },
+  keyGenerator: (req) => `${req.ip}:${normalizePhone(req.body?.phone) || "unknown"}`,
+});
 
 function signSession(phone) {
   return jwt.sign({ sub: phone, phone, provider: "twilio_verify" }, JWT_SECRET, {
@@ -105,11 +150,17 @@ app.get("/health", (_req, res) => {
 /**
  * Start OTP — Twilio sends SMS (or channel you configured on the Verify Service).
  */
-app.post("/auth/otp/start", startLimiter, async (req, res) => {
+app.post("/auth/otp/start", ipStartLimiter, startLimiter, async (req, res) => {
   const phone = normalizePhone(req.body?.phone);
   if (!phone) {
     return res.status(400).json({
       error: "Enter a valid phone number with country code, e.g. +14155552671",
+    });
+  }
+
+  if (!isAllowedCountry(phone)) {
+    return res.status(400).json({
+      error: "Phone numbers from this country are not supported.",
     });
   }
 
@@ -203,4 +254,9 @@ app.use((err, _req, res, _next) => {
 app.listen(Number(PORT), () => {
   console.log(`[auth-api] Twilio Verify listening on http://0.0.0.0:${PORT}`);
   console.log(`[auth-api] POST /auth/otp/start  POST /auth/otp/verify`);
+  if (NODE_ENV === "production" && (!CORS_ORIGINS || CORS_ORIGINS === "*")) {
+    console.warn(
+      "[auth-api] WARNING: CORS_ORIGINS is open or unset in production. Set explicit origins."
+    );
+  }
 });
