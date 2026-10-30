@@ -1,3 +1,4 @@
+
 const isProduction =
   process.env.APP_ENV === "production" ||
   process.env.EAS_BUILD_PROFILE === "production";
@@ -74,6 +75,13 @@ const revenueCatKey =
   buildPlatform === "ios"
     ? process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY
     : process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY;
+
+// Facebook is optional
+const facebookAppId =
+  process.env.EXPO_PUBLIC_FACEBOOK_APP_ID;
+
+const facebookClientToken =
+  process.env.EXPO_PUBLIC_FACEBOOK_CLIENT_TOKEN;
 
 // Production validation
 if (
@@ -179,7 +187,20 @@ module.exports = {
 
       "expo-sharing",
 
-      "react-native-fbsdk-next",
+      // Facebook plugin is included only when a real App ID exists.
+      ...(facebookAppId
+        ? [
+            [
+              "react-native-fbsdk-next",
+              {
+                appID: facebookAppId,
+                clientToken: facebookClientToken || "",
+                displayName: "Quit Smoking Coach",
+                scheme: `fb${facebookAppId}`,
+              },
+            ],
+          ]
+        : []),
 
       "expo-sqlite",
 
@@ -240,8 +261,7 @@ module.exports = {
         googleAuthConfigured:
           !!process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
 
-        facebookConfigured:
-          !!process.env.EXPO_PUBLIC_FACEBOOK_APP_ID,
+        facebookConfigured: !!facebookAppId,
       },
     },
   },
