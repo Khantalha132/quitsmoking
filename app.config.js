@@ -186,6 +186,9 @@ module.exports = {
       "@react-native-google-signin/google-signin",
 
       "expo-sharing",
+      "@react-native-community/datetimepicker",
+"expo-font",
+"expo-status-bar",
 
       // Facebook plugin is included only when a real App ID exists.
       ...(facebookAppId
