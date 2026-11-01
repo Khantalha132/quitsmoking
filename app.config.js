@@ -1,4 +1,3 @@
-
 const isProduction =
   process.env.APP_ENV === "production" ||
   process.env.EAS_BUILD_PROFILE === "production";
@@ -7,11 +6,8 @@ const buildPlatform =
   process.env.EAS_BUILD_PLATFORM === "ios" ? "ios" : "android";
 
 // Google test AdMob App IDs
-const testAndroidAdMobAppId =
-  "ca-app-pub-3940256099942544~3347511713";
-
-const testIosAdMobAppId =
-  "ca-app-pub-3940256099942544~1458002511";
+const testAndroidAdMobAppId = "ca-app-pub-3940256099942544~3347511713";
+const testIosAdMobAppId = "ca-app-pub-3940256099942544~1458002511";
 
 const googleTestAdMobAppIds = new Set([
   testAndroidAdMobAppId,
@@ -20,23 +16,19 @@ const googleTestAdMobAppIds = new Set([
 
 // AdMob App IDs
 const androidAdMobAppId =
-  process.env.EXPO_PUBLIC_ADMOB_ANDROID_APP_ID ||
-  testAndroidAdMobAppId;
+  process.env.EXPO_PUBLIC_ADMOB_ANDROID_APP_ID || testAndroidAdMobAppId;
 
 const iosAdMobAppId =
-  process.env.EXPO_PUBLIC_ADMOB_IOS_APP_ID ||
-  testIosAdMobAppId;
+  process.env.EXPO_PUBLIC_ADMOB_IOS_APP_ID || testIosAdMobAppId;
 
-// Android AdMob units
+// Android AdMob units (legacy unsuffixed names kept as fallbacks)
 const androidAdUnitIds = {
   banner:
     process.env.EXPO_PUBLIC_ADMOB_ANDROID_BANNER_UNIT_ID ||
     process.env.EXPO_PUBLIC_ADMOB_BANNER_UNIT_ID,
-
   interstitial:
     process.env.EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL_UNIT_ID ||
     process.env.EXPO_PUBLIC_ADMOB_INTERSTITIAL_UNIT_ID,
-
   rewarded:
     process.env.EXPO_PUBLIC_ADMOB_ANDROID_REWARDED_UNIT_ID ||
     process.env.EXPO_PUBLIC_ADMOB_REWARDED_UNIT_ID,
@@ -45,23 +37,15 @@ const androidAdUnitIds = {
 // iOS AdMob units
 const iosAdUnitIds = {
   banner: process.env.EXPO_PUBLIC_ADMOB_IOS_BANNER_UNIT_ID,
-
-  interstitial:
-    process.env.EXPO_PUBLIC_ADMOB_IOS_INTERSTITIAL_UNIT_ID,
-
-  rewarded:
-    process.env.EXPO_PUBLIC_ADMOB_IOS_REWARDED_UNIT_ID,
+  interstitial: process.env.EXPO_PUBLIC_ADMOB_IOS_INTERSTITIAL_UNIT_ID,
+  rewarded: process.env.EXPO_PUBLIC_ADMOB_IOS_REWARDED_UNIT_ID,
 };
 
 const targetAdMobAppId =
-  buildPlatform === "ios"
-    ? iosAdMobAppId
-    : androidAdMobAppId;
+  buildPlatform === "ios" ? iosAdMobAppId : androidAdMobAppId;
 
 const targetAdUnitIds =
-  buildPlatform === "ios"
-    ? iosAdUnitIds
-    : androidAdUnitIds;
+  buildPlatform === "ios" ? iosAdUnitIds : androidAdUnitIds;
 
 // Google test AdMob Unit IDs
 const googleTestAdUnitIds = new Set([
@@ -77,17 +61,14 @@ const revenueCatKey =
     : process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY;
 
 // Facebook is optional
-const facebookAppId =
-  process.env.EXPO_PUBLIC_FACEBOOK_APP_ID;
+const facebookAppId = process.env.EXPO_PUBLIC_FACEBOOK_APP_ID;
+const facebookClientToken = process.env.EXPO_PUBLIC_FACEBOOK_CLIENT_TOKEN;
 
-const facebookClientToken =
-  process.env.EXPO_PUBLIC_FACEBOOK_CLIENT_TOKEN;
+// EAS project ID (set by `eas init` / `eas build`)
+const easProjectId = "8d6df79d-1e38-4596-b082-9be3eb6b29da";
 
 // Production validation
-if (
-  isProduction &&
-  googleTestAdMobAppIds.has(targetAdMobAppId)
-) {
+if (isProduction && googleTestAdMobAppIds.has(targetAdMobAppId)) {
   throw new Error(
     `Production ${buildPlatform} build blocked: Configure a real AdMob App ID.`
   );
@@ -95,10 +76,7 @@ if (
 
 if (isProduction) {
   const missingAdUnits = Object.entries(targetAdUnitIds)
-    .filter(
-      ([, value]) =>
-        !value || googleTestAdUnitIds.has(value)
-    )
+    .filter(([, value]) => !value || googleTestAdUnitIds.has(value))
     .map(([format]) => format);
 
   if (missingAdUnits.length > 0) {
@@ -131,9 +109,7 @@ module.exports = {
 
     ios: {
       supportsTablet: true,
-
       bundleIdentifier: "com.quitsmoking.coach",
-
       buildNumber: "1",
 
       infoPlist: {
@@ -149,20 +125,13 @@ module.exports = {
 
     android: {
       package: "com.quitsmoking.coach",
-
       versionCode: 1,
 
       adaptiveIcon: {
         backgroundColor: "#059669",
-
-        foregroundImage:
-          "./assets/android-icon-foreground.png",
-
-        backgroundImage:
-          "./assets/android-icon-background.png",
-
-        monochromeImage:
-          "./assets/android-icon-monochrome.png",
+        foregroundImage: "./assets/android-icon-foreground.png",
+        backgroundImage: "./assets/android-icon-background.png",
+        monochromeImage: "./assets/android-icon-monochrome.png",
       },
 
       permissions: [
@@ -182,13 +151,14 @@ module.exports = {
 
     plugins: [
       "expo-router",
-
       "@react-native-google-signin/google-signin",
-
       "expo-sharing",
       "@react-native-community/datetimepicker",
-"expo-font",
-"expo-status-bar",
+      "expo-font",
+      "expo-status-bar",
+      "expo-sqlite",
+      "expo-secure-store",
+      "expo-local-authentication",
 
       // Facebook plugin is included only when a real App ID exists.
       ...(facebookAppId
@@ -204,12 +174,6 @@ module.exports = {
             ],
           ]
         : []),
-
-      "expo-sqlite",
-
-      "expo-secure-store",
-
-      "expo-local-authentication",
 
       [
         "expo-notifications",
@@ -229,13 +193,13 @@ module.exports = {
         },
       ],
 
+      // Injects the AdMob APPLICATION_ID into AndroidManifest / Info.plist.
+      // Requires a dev or production build (not Expo Go).
       [
         "react-native-google-mobile-ads",
         {
           androidAppId: androidAdMobAppId,
-
           iosAppId: iosAdMobAppId,
-
           userTrackingUsageDescription:
             "This identifier may be used to deliver more relevant ads and measure advertising performance.",
         },
@@ -247,22 +211,22 @@ module.exports = {
     },
 
     extra: {
-      appEnvironment:
-        process.env.APP_ENV || "development",
+      eas: {
+        projectId: easProjectId,
+      },
+
+      appEnvironment: process.env.APP_ENV || "development",
 
       monetization: {
         admobConfigured:
           !googleTestAdMobAppIds.has(targetAdMobAppId) &&
           Object.values(targetAdUnitIds).every(
-            (unitId) =>
-              !!unitId &&
-              !googleTestAdUnitIds.has(unitId)
+            (unitId) => !!unitId && !googleTestAdUnitIds.has(unitId)
           ),
 
         revenueCatConfigured: !!revenueCatKey,
 
-        googleAuthConfigured:
-          !!process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
+        googleAuthConfigured: !!process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
 
         facebookConfigured: !!facebookAppId,
       },
