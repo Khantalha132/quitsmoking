@@ -56,10 +56,12 @@ function stateFromActive(active: boolean): SubscriptionState {
   };
 }
 
-/** Lazy-load RevenueCat so Expo Go never touches the native module. */
+/** Lazy-load RevenueCat only when the native module is present. */
 function getPurchases(): any | null {
   if (Platform.OS === "web" || isExpoGo()) return null;
   try {
+    const { TurboModuleRegistry } = require("react-native");
+    if (TurboModuleRegistry.get("RNPurchases") == null) return null;
     return require("react-native-purchases").default ?? require("react-native-purchases");
   } catch {
     return null;
