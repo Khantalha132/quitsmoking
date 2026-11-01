@@ -8,8 +8,17 @@ import Constants from "expo-constants";
  * attempt the require when running inside Expo Go or on web.
  */
 function isExpoGo(): boolean {
-  // appOwnership === 'expo' is the reliable signal for Expo Go
-  return Constants.appOwnership === "expo";
+  // Expo SDK 49+ prefers executionEnvironment; appOwnership is the legacy signal.
+  // Treat anything that is not a standalone/bare/dev-client binary as Expo Go.
+  const env = Constants.executionEnvironment;
+  if (env === "storeClient") return true;
+  if (Constants.appOwnership === "expo") return true;
+  // expo-dev-client sets executionEnvironment to "bare" or leaves ownership null.
+  // Only allow native ads when we are clearly NOT in the store client.
+  if (env === "standalone" || env === "bare") return false;
+  // Unknown / missing signals → stay safe (do not load native ads module).
+  if (env == null && Constants.appOwnership == null) return true;
+  return false;
 }
 
 let initialized = false;
@@ -24,6 +33,7 @@ function getAdsModule(): any | null {
   if (loadAttempted) return adsModule;
   loadAttempted = true;
 
+  // Hard gate: never touch the native package in Expo Go / web.
   if (Platform.OS === "web" || isExpoGo()) {
     adsModule = null;
     return null;
@@ -31,6 +41,9 @@ function getAdsModule(): any | null {
 
   try {
     // Only reached in a real native binary (expo-dev-client / production).
+    // Dynamic require so Metro does not eagerly evaluate the package at import time
+    // in environments that lack RNGoogleMobileAdsModule.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     adsModule = require("react-native-google-mobile-ads");
   } catch {
     adsModule = null;
@@ -40,10 +53,12 @@ function getAdsModule(): any | null {
 }
 
 export function isAdsSupported(): boolean {
-  return Platform.OS !== "web" && !isExpoGo() && !!getAdsModule();
+  if (Platform.OS === "web" || isExpoGo()) return false;
+  return !!getAdsModule();
 }
 
 export async function initializeAds(): Promise<boolean> {
+  // Must check Expo Go BEFORE any path that could call getAdsModule/require.
   if (Platform.OS === "web" || isExpoGo() || initialized) return false;
 
   const ads = getAdsModule();

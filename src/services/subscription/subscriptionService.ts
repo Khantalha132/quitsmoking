@@ -33,7 +33,12 @@ const APP_ENV = Constants.expoConfig?.extra?.appEnvironment ?? "development";
 const IS_PRODUCTION = APP_ENV === "production";
 
 function isExpoGo(): boolean {
-  return Constants.appOwnership === "expo";
+  const env = Constants.executionEnvironment;
+  if (env === "storeClient") return true;
+  if (Constants.appOwnership === "expo") return true;
+  if (env === "standalone" || env === "bare") return false;
+  if (env == null && Constants.appOwnership == null) return true;
+  return false;
 }
 
 export interface SubscriptionProvider {

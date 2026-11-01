@@ -115,7 +115,8 @@ export default function RootLayout() {
         await updateUser(user.id, { isPremium: premium.isPremium });
       }
       await ensureAchievementsSeeded();
-      await initializeAds();
+      // Ads are native-only; never let a missing AdMob module crash startup (Expo Go).
+      await initializeAds().catch(() => false);
       await getAccessToken().catch(() => null);
       const lockEnabled = await isAppLockEnabled();
       setLocked(lockEnabled);
