@@ -4,21 +4,10 @@ Offline-first mobile app that helps people quit smoking with measurable progress
 
 | | |
 |---|---|
-| **Stack** | Expo SDK 57 · React Native · TypeScript · Expo Router · SQLite |
+| **Stack** | Expo SDK 58 · React Native · TypeScript · Expo Router · SQLite |
 | **Platforms** | Android (primary) · iOS (supported via EAS) |
 | **Monetization** | AdMob (free users) · $4.99 lifetime Premium (RevenueCat + Play Billing) |
 | **Auth** | Google / Facebook sign-in · device-local email/password · optional SMS OTP (Twilio Verify backend) |
-
----
-
-## Why open this app every day?
-
-| Question | What the app shows |
-|----------|-------------------|
-| Where am I? | Day *N* of your smoke-free journey |
-| What have I achieved? | Cigarettes avoided · money saved · streak |
-| What’s next? | Next health milestone · active goal |
-| What should I do? | Craving help · log · journal · coach |
 
 ---
 
@@ -30,18 +19,20 @@ Offline-first mobile app that helps people quit smoking with measurable progress
 - **Progress** — streaks, goals (CRUD), achievements, educational health timeline  
 - **Journal** — entries with mood and tags  
 - **Goals** — smoke-free days, money, cigarettes avoided, custom targets  
+- **Quit Coach** — supportive rule-based coach (optional remote AI endpoint)
 - **Notifications** — local reminders (motivation, milestones, savings)  
 - **App Lock** — Face ID / fingerprint / PIN + grace period  
 - **Privacy overlay** — hides sensitive UI in the app switcher  
 - **Premium** — remove ads, unlimited goals, advanced features ($4.99 lifetime)  
 - **Ads** — banners + interstitial (free users only; never in craving/login)  
+- **Data export** — export user data from Settings
 
 ---
 
 ## Quick start
 
 ```bash
-cd quitsmoking
+cd quitsmoking-main
 npm install
 cp .env.example .env          # optional for Expo Go UI testing
 npx expo start --clear
@@ -61,11 +52,11 @@ See **[docs/SETUP.md](docs/SETUP.md)** and **[PRODUCTION_BUILD.md](PRODUCTION_BU
 ## Project structure
 
 ```
-quitsmoking/
+quitsmoking-main/
 ├── app/                    # Expo Router screens
 │   ├── (onboarding)/       # Welcome → profile → quit date → account
 │   ├── (tabs)/             # Home · Progress · Cravings · Journal · Profile
-│   ├── auth/phone.tsx      # Twilio OTP UI
+│   ├── auth/               # Login + phone OTP UI
 │   ├── craving/            # Emergency craving mode
 │   ├── log/                # Cigarette, relapse, journal entry
 │   └── premium.tsx         # $4.99 lifetime purchase
@@ -80,7 +71,7 @@ quitsmoking/
 │   ├── theme/              # Light / dark tokens
 │   └── utils/              # Money, streak, cigarette math
 ├── backend/                # Twilio Verify API (secrets server-side only)
-├── docs/                   # Curated documentation (start here)
+├── docs/                   # Setup, architecture, configuration
 ├── eas.json                # EAS Build profiles
 └── app.config.js           # Expo config + AdMob plugin
 ```
@@ -99,12 +90,11 @@ Copy `.env.example` → `.env`. **Never put Twilio Auth Token or JWT secrets in 
 | `EXPO_PUBLIC_AUTH_API_BASE_URL` | Mobile | URL of `backend/` auth API |
 | `TWILIO_*` / `JWT_SECRET` | **backend/.env only** | SMS OTP |
 
-Full list and platform-specific production requirements:
-[docs/CONFIGURATION.md](docs/CONFIGURATION.md).
+Full list: **[docs/CONFIGURATION.md](docs/CONFIGURATION.md)**.
 
 ---
 
-## Documentation map
+## Documentation
 
 | Document | Use when |
 |----------|----------|
@@ -112,12 +102,8 @@ Full list and platform-specific production requirements:
 | **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** | How data, auth, monetization fit together |
 | **[docs/CONFIGURATION.md](docs/CONFIGURATION.md)** | Environment variables |
 | **[docs/USER_JOURNEY.md](docs/USER_JOURNEY.md)** | Product flows end-to-end |
-| **[AUTH_PRODUCTION_SETUP.md](AUTH_PRODUCTION_SETUP.md)** | Twilio Verify OTP |
-| **[BIOMETRIC_AUTH.md](BIOMETRIC_AUTH.md)** | App Lock, grace period, privacy overlay |
 | **[PRODUCTION_BUILD.md](PRODUCTION_BUILD.md)** | EAS Build commands |
-| **[RUN_AND_MONETIZE.md](RUN_AND_MONETIZE.md)** | AdMob + RevenueCat checklist |
-| **[PRODUCT_STATUS.md](PRODUCT_STATUS.md)** | What’s done vs needs external accounts |
-| **[DOCUMENTATION_INDEX.md](DOCUMENTATION_INDEX.md)** | Full index of every markdown file |
+| **[SECURITY.md](SECURITY.md)** | Security practices |
 | **[TROUBLESHOOTING.md](TROUBLESHOOTING.md)** | Common failures |
 
 ---
@@ -126,16 +112,13 @@ Full list and platform-specific production requirements:
 
 ```bash
 npm start                 # expo start
-npm run android           # expo start --android
+npm run android           # expo run:android
 npm run typecheck         # tsc --noEmit
 npm test                  # unit tests
 npm run test:integration  # integration tests
 ```
 
-The integration-test SQLite adapter uses Node's built-in `node:sqlite` and
-requires Node.js 22.5 or newer.
-
-Backend (OTP):
+Backend (optional OTP):
 
 ```bash
 cd backend && cp .env.example .env && npm install && npm run dev
@@ -143,12 +126,16 @@ cd backend && cp .env.example .env && npm install && npm run dev
 
 ---
 
-## Health disclaimer
+## Before you sell / publish
 
-This app is a **wellness / self-tracking tool**. It does not diagnose, treat, or cure disease and does not replace professional medical care. Health milestones are educational and may not apply to every individual.
+1. Replace the placeholder in `LICENSE` with your legal name or company.
+2. Configure real AdMob App IDs + ad unit IDs in `.env` / EAS secrets.
+3. Configure RevenueCat + Google Play / App Store product `quit_smoking_premium_lifetime`.
+4. Run `eas init` and set a real EAS project ID if needed.
+5. Review `privacy-policy/index.html` and host it publicly for store listing.
 
 ---
 
-## License
+## Health disclaimer
 
-See `LICENSE` in the repository root.
+This app is a **wellness / self-tracking tool**. It does not diagnose, treat, or cure disease and does not replace professional medical care. Health milestones are educational and may not apply to every individual.
