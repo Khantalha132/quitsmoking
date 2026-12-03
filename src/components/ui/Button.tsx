@@ -23,7 +23,7 @@ export function Button({
   style,
   accessibilityHint,
 }: ButtonProps) {
-  const { colors, radius, spacing } = useAppTheme();
+  const { colors, radius, spacing, resolvedScheme } = useAppTheme();
 
   // Fixed high-contrast colors so labels never disappear in dark mode
   const styles =
@@ -31,10 +31,10 @@ export function Button({
       ? { bg: colors.danger, text: "#FFFFFF", border: "transparent", bw: 0 }
       : variant === "secondary"
         ? {
-            bg: colors.surface,
-            text: colors.textPrimary,
-            border: colors.primary,
-            bw: 2,
+            bg: resolvedScheme === "dark" ? "#FFFFFF" : colors.surface,
+            text: resolvedScheme === "dark" ? "#7657E8" : colors.textPrimary,
+            border: resolvedScheme === "dark" ? "#FFFFFF" : colors.primary,
+            bw: 0,
           }
         : variant === "ghost"
           ? { bg: "transparent", text: colors.primary, border: "transparent", bw: 0 }

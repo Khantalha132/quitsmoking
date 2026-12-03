@@ -11,8 +11,8 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: "#FFFFFF",
-        tabBarInactiveTintColor: "#A8C5A9",
+        tabBarActiveTintColor: colors.onPrimary,
+        tabBarInactiveTintColor: colors.accent,
         tabBarStyle: {
           position: "absolute",
           left: 16,
@@ -20,19 +20,19 @@ export default function TabsLayout() {
           bottom: 18,
           height: 68,
           borderRadius: 24,
-          backgroundColor: "#123B2E",
+          backgroundColor: colors.surface,
           borderTopWidth: 0,
           borderWidth: 0,
           paddingBottom: 8,
           paddingTop: 8,
           marginHorizontal: 8,
-          shadowColor: "#0B2C21",
+          shadowColor: "#000000",
           shadowOffset: { width: 0, height: 8 },
-          shadowOpacity: 0.22,
-          shadowRadius: 16,
-          elevation: 12,
+          shadowOpacity: 0.12,
+          shadowRadius: 12,
+          elevation: 6,
         },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: "600", color: "#DDEAE2" },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
       }}
     >
       <Tabs.Screen
@@ -40,8 +40,8 @@ export default function TabsLayout() {
         options={{
           title: "Home",
           tabBarIcon: ({ color, size, focused }) => (
-            <View style={{ width: 64, height: 38, borderRadius: 19, backgroundColor: focused ? "#F7F8F4" : "transparent", alignItems: "center", justifyContent: "center" }}>
-              <Home color={focused ? "#174D3A" : color} size={size} />
+            <View style={{ width: 64, height: 38, borderRadius: 19, backgroundColor: focused ? colors.primary : "transparent", alignItems: "center", justifyContent: "center" }}>
+              <Home color={focused ? colors.onPrimary : color} size={size} />
             </View>
           ),
         }}
@@ -51,8 +51,8 @@ export default function TabsLayout() {
         options={{
           title: "Progress",
           tabBarIcon: ({ color, size, focused }) => (
-            <View style={{ width: 64, height: 38, borderRadius: 19, backgroundColor: focused ? "#F7F8F4" : "transparent", alignItems: "center", justifyContent: "center" }}>
-              <TrendingUp color={focused ? "#174D3A" : color} size={size} />
+            <View style={{ width: 64, height: 38, borderRadius: 19, backgroundColor: focused ? colors.primary : "transparent", alignItems: "center", justifyContent: "center" }}>
+              <TrendingUp color={focused ? colors.onPrimary : color} size={size} />
             </View>
           ),
         }}
@@ -62,8 +62,8 @@ export default function TabsLayout() {
         options={{
           title: "Cravings",
           tabBarIcon: ({ color, size, focused }) => (
-            <View style={{ width: 64, height: 38, borderRadius: 19, backgroundColor: focused ? "#F7F8F4" : "transparent", alignItems: "center", justifyContent: "center" }}>
-              <Flame color={focused ? "#174D3A" : color} size={size} />
+            <View style={{ width: 64, height: 38, borderRadius: 19, backgroundColor: focused ? colors.primary : "transparent", alignItems: "center", justifyContent: "center" }}>
+              <Flame color={focused ? colors.onPrimary : color} size={size} />
             </View>
           ),
         }}
@@ -73,8 +73,8 @@ export default function TabsLayout() {
         options={{
           title: "Journal",
           tabBarIcon: ({ color, size, focused }) => (
-            <View style={{ width: 64, height: 38, borderRadius: 19, backgroundColor: focused ? "#F7F8F4" : "transparent", alignItems: "center", justifyContent: "center" }}>
-              <BookOpen color={focused ? "#174D3A" : color} size={size} />
+            <View style={{ width: 64, height: 38, borderRadius: 19, backgroundColor: focused ? colors.primary : "transparent", alignItems: "center", justifyContent: "center" }}>
+              <BookOpen color={focused ? colors.onPrimary : color} size={size} />
             </View>
           ),
         }}
@@ -84,8 +84,8 @@ export default function TabsLayout() {
         options={{
           title: "Profile",
           tabBarIcon: ({ color, size, focused }) => (
-            <View style={{ width: 64, height: 38, borderRadius: 19, backgroundColor: focused ? "#F7F8F4" : "transparent", alignItems: "center", justifyContent: "center" }}>
-              <User color={focused ? "#174D3A" : color} size={size} />
+            <View style={{ width: 64, height: 38, borderRadius: 19, backgroundColor: focused ? colors.primary : "transparent", alignItems: "center", justifyContent: "center" }}>
+              <User color={focused ? colors.onPrimary : color} size={size} />
             </View>
           ),
         }}

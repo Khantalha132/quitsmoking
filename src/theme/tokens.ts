@@ -1,14 +1,15 @@
 /**
  * Design tokens shared across light/dark themes.
- * Palette inspired by premium wellness apps (Calm, Apple Health, Headspace):
- * deep teal/emerald primary, warm neutral surfaces, soft coral for alerts.
+ * Palette adapted from the supplied fitness UI kit: dark ink surfaces,
+ * electric lime primary actions, and lavender secondary accents.
  */
 
 export const palette = {
-  forest: "#174D3A",
-  sage: "#A8C5A9",
-  warmWhite: "#F7F8F4",
-  softMint: "#DDF2E4",
+  kitInk: "#0D0D14",
+  kitSurface: "#171720",
+  kitSurfaceRaised: "#22222E",
+  kitLime: "#E4F34A",
+  kitLavender: "#8B6CFF",
 
   emerald50: "#ECFDF5",
   emerald100: "#D1FAE5",
@@ -46,17 +47,17 @@ export const palette = {
 };
 
 export const lightColors = {
-  background: palette.warmWhite,
+  background: "#F5F5F8",
   surface: palette.white,
-  surfaceAlt: "#EFF3ED",
-  border: "#E3E9E1",
-  textPrimary: "#18352B",
-  textSecondary: "#66766F",
-  textTertiary: "#94A39C",
-  primary: palette.forest,
-  primaryMuted: palette.softMint,
+  surfaceAlt: "#ECEBF2",
+  border: "#E1DFEA",
+  textPrimary: "#191721",
+  textSecondary: "#666473",
+  textTertiary: "#92909F",
+  primary: "#7657E8",
+  primaryMuted: "#EEE9FF",
   onPrimary: palette.white,
-  accent: palette.sage,
+  accent: "#687018",
   danger: palette.coral500,
   dangerMuted: "#FFE4E6",
   warning: palette.amber500,
@@ -65,21 +66,21 @@ export const lightColors = {
 };
 
 export const darkColors = {
-  background: "#07110E",
-  surface: "#12211C",
-  surfaceAlt: "#1B2E27",
-  border: "#2A463C",
-  textPrimary: "#F4FBF7",
-  textSecondary: "#B7C9C0",
-  textTertiary: "#7F968C",
-  primary: palette.emerald500,
-  primaryMuted: "rgba(52, 211, 153, 0.16)",
-  onPrimary: palette.white,
-  accent: "#2DD4BF",
+  background: palette.kitInk,
+  surface: palette.kitSurface,
+  surfaceAlt: palette.kitSurfaceRaised,
+  border: "#343341",
+  textPrimary: "#F7F6FA",
+  textSecondary: "#B9B7C6",
+  textTertiary: "#858394",
+  primary: palette.kitLime,
+  primaryMuted: "#292A1E",
+  onPrimary: "#171720",
+  accent: palette.kitLavender,
   danger: palette.coral400,
   dangerMuted: "rgba(251, 113, 133, 0.16)",
-  warning: palette.amber400,
-  success: palette.emerald400,
+  warning: "#E4C45C",
+  success: palette.kitLime,
   cardShadow: "rgba(0, 0, 0, 0.45)",
 };
 

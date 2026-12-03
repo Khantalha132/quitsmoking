@@ -21,7 +21,7 @@ import { getGoals, getGoalProgress } from "../../src/services/database/goalsRepo
 import type { UserGoal } from "../../src/types/models";
 
 export default function HomeScreen() {
-  const { spacing } = useAppTheme();
+  const { colors, spacing, resolvedScheme } = useAppTheme();
   const { user } = useCurrentUser();
   const { stats, loading } = useDashboardStats(user?.id);
   const [primaryGoal, setPrimaryGoal] = useState<UserGoal | null>(null);
@@ -74,88 +74,90 @@ export default function HomeScreen() {
         cigarettesAvoided: stats.cigarettesAvoided,
       })
     : null;
+  const goalCardBackground = resolvedScheme === "dark" ? "#FFFFFF" : colors.surface;
+  const goalCardText = resolvedScheme === "dark" ? "#191721" : colors.textPrimary;
+  const goalCardMutedText = resolvedScheme === "dark" ? "#666473" : colors.textSecondary;
 
   return (
-    <Screen style={{ backgroundColor: "#F7F8F4" }}>
+    <Screen style={{ backgroundColor: colors.background }}>
       <View style={{ gap: spacing.lg }}>
         <Card
           padded={false}
           style={{
-            backgroundColor: "#174D3A",
-            borderWidth: 0,
+            backgroundColor: colors.surfaceAlt,
+            borderColor: colors.border,
             borderRadius: 24,
             overflow: "hidden",
             padding: spacing.lg,
             paddingTop: spacing.md,
-            shadowColor: "#174D3A",
-            shadowOffset: { width: 0, height: 10 },
-            shadowOpacity: 0.16,
-            shadowRadius: 18,
-            elevation: 8,
+            shadowColor: "#000000",
+            shadowOpacity: 0.12,
+            shadowRadius: 12,
+            elevation: 4,
           }}
         >
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: spacing.lg }}>
-            <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: "#A8C5A9", alignItems: "center", justifyContent: "center" }}>
+            <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" }}>
               {user?.name ? (
-                <Text variant="h3" style={{ color: "#174D3A" }}>{user.name.charAt(0).toUpperCase()}</Text>
+                <Text variant="h3" style={{ color: colors.onPrimary }}>{user.name.charAt(0).toUpperCase()}</Text>
               ) : (
-                <UserRound size={21} color="#174D3A" />
+                <UserRound size={21} color={colors.onPrimary} />
               )}
             </View>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Notifications"
               onPress={() => router.push("/settings")}
-              style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(255,255,255,0.12)", alignItems: "center", justifyContent: "center" }}
+              style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" }}
             >
-              <Bell size={20} color="#FFFFFF" />
+              <Bell size={20} color={colors.accent} />
             </Pressable>
           </View>
 
-          <Text variant="h2" color="onPrimary">
+          <Text variant="h2" color="primary">
             Hey {user?.name?.trim() || "there"}
           </Text>
-          <Text variant="h1" color="onPrimary" style={{ marginTop: spacing.xs }}>
+          <Text variant="h1" color="primary" style={{ marginTop: spacing.xs }}>
             You&apos;ve been smoke-free
           </Text>
-          <Text variant="h1" color="onPrimary" style={{ color: "#DDF2E4" }}>
+          <Text variant="h1" color="primary" style={{ color: colors.primary }}>
             for {days} {days === 1 ? "day" : "days"}
           </Text>
-          <Text variant="caption" style={{ color: "#DCE8DF", marginTop: spacing.sm }}>
+          <Text variant="caption" color="secondary" style={{ marginTop: spacing.sm }}>
             Remember, one day at a time and you&apos;re doing great.
           </Text>
 
           <View style={{ flexDirection: "row", gap: spacing.sm, marginTop: spacing.xl }}>
-            <View style={{ flex: 1.15, minHeight: 92, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.11)", borderWidth: 1, borderColor: "rgba(255,255,255,0.08)", padding: spacing.md, justifyContent: "space-between" }}>
+            <View style={{ flex: 1.15, minHeight: 92, borderRadius: 18, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, padding: spacing.md, justifyContent: "space-between" }}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                <Text variant="h2" color="onPrimary">{days}</Text>
-                <CalendarDays size={16} color="#DDF2E4" />
+                <Text variant="h2" color="primary">{days}</Text>
+                <CalendarDays size={16} color={colors.accent} />
               </View>
-              <Text variant="caption" style={{ color: "#DCE8DF" }}>Days clean</Text>
+              <Text variant="caption" color="secondary">Days clean</Text>
             </View>
-            <View style={{ flex: 1, minHeight: 92, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.11)", borderWidth: 1, borderColor: "rgba(255,255,255,0.08)", padding: spacing.md, justifyContent: "space-between" }}>
+            <View style={{ flex: 1, minHeight: 92, borderRadius: 18, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, padding: spacing.md, justifyContent: "space-between" }}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                <Text variant="h2" color="onPrimary">{stats.todayCravingCount}</Text>
-                <HeartPulse size={16} color="#DDF2E4" />
+                <Text variant="h2" color="primary">{stats.todayCravingCount}</Text>
+                <HeartPulse size={16} color={colors.accent} />
               </View>
-              <Text variant="caption" style={{ color: "#DCE8DF" }}>Today&apos;s cravings</Text>
+              <Text variant="caption" color="secondary">Today&apos;s cravings</Text>
             </View>
           </View>
 
           <View style={{ flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm }}>
-            <View style={{ flex: 1.15, minHeight: 92, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.11)", borderWidth: 1, borderColor: "rgba(255,255,255,0.08)", padding: spacing.md, justifyContent: "space-between" }}>
+            <View style={{ flex: 1.15, minHeight: 92, borderRadius: 18, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, padding: spacing.md, justifyContent: "space-between" }}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                <Text variant="h2" color="onPrimary">${stats.moneySaved.total.toFixed(0)}</Text>
-                <DollarSign size={16} color="#DDF2E4" />
+                <Text variant="h2" color="primary">${stats.moneySaved.total.toFixed(0)}</Text>
+                <DollarSign size={16} color={colors.accent} />
               </View>
-              <Text variant="caption" style={{ color: "#DCE8DF" }}>Money saved</Text>
+              <Text variant="caption" color="secondary">Money saved</Text>
             </View>
-            <View style={{ flex: 1, minHeight: 92, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.11)", borderWidth: 1, borderColor: "rgba(255,255,255,0.08)", padding: spacing.md, justifyContent: "space-between" }}>
+            <View style={{ flex: 1, minHeight: 92, borderRadius: 18, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, padding: spacing.md, justifyContent: "space-between" }}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                <Text variant="h2" color="onPrimary">{stats.cigarettesAvoided.toLocaleString()}</Text>
-                <Cigarette size={16} color="#DDF2E4" />
+                <Text variant="h2" color="primary">{stats.cigarettesAvoided.toLocaleString()}</Text>
+                <Cigarette size={16} color={colors.accent} />
               </View>
-              <Text variant="caption" style={{ color: "#DCE8DF" }}>Cigarettes avoided</Text>
+              <Text variant="caption" color="secondary">Cigarettes avoided</Text>
             </View>
           </View>
         </Card>
@@ -167,20 +169,20 @@ export default function HomeScreen() {
             accessibilityRole="button"
             accessibilityLabel="Set new goal"
           >
-            <Text variant="caption" color="primary">Set new goal +</Text>
+            <Text variant="caption" style={{ color: colors.accent }}>Set new goal +</Text>
           </Pressable>
         </View>
 
-        <Card style={{ flexDirection: "row", alignItems: "center", borderColor: "#E4EAE5", paddingVertical: spacing.xl }}>
+        <Card style={{ flexDirection: "row", alignItems: "center", backgroundColor: goalCardBackground, borderColor: "transparent", borderWidth: 0, paddingVertical: spacing.xl }}>
           <View style={{ flex: 1 }}>
-            <Text variant="h3">
+            <Text variant="h3" style={{ color: goalCardText }}>
               {primaryGoal?.title || "Stay clean for 365 days"}
             </Text>
-            <Text variant="caption" color="secondary" style={{ marginTop: spacing.xs }}>
+            <Text variant="caption" style={{ color: goalCardMutedText, marginTop: spacing.xs }}>
               {primaryGoal ? `${goalProgress?.remaining || ""} remaining` : `You're ${days} days in — keep going!`}
             </Text>
           </View>
-          <Text variant="h1" style={{ color: "#174D3A", marginLeft: spacing.md }}>
+          <Text variant="h1" style={{ color: resolvedScheme === "dark" ? "#8B6CFF" : colors.primary, marginLeft: spacing.md }}>
             {goalProgress?.percent ?? Math.min(Math.round((days / 365) * 100), 100)}%
           </Text>
         </Card>
@@ -204,7 +206,7 @@ export default function HomeScreen() {
               position: "absolute",
               width: "100%",
               height: "100%",
-              backgroundColor: "rgba(16, 51, 39, 0.28)",
+              backgroundColor: "rgba(13, 13, 20, 0.34)",
             }}
           />
           <Text
@@ -229,7 +231,7 @@ export default function HomeScreen() {
             onChangeText={setJournalPrompt}
             placeholder="What made you proud today?"
             placeholderTextColor="#94A39C"
-            style={{ flex: 1, color: "#18352B", fontSize: 15, paddingVertical: spacing.sm }}
+            style={{ flex: 1, color: colors.textPrimary, fontSize: 15, paddingVertical: spacing.sm }}
           />
           <Pressable
             accessibilityRole="button"
@@ -238,9 +240,9 @@ export default function HomeScreen() {
               pathname: "/log/journal-entry",
               params: journalPrompt ? { text: journalPrompt } : undefined,
             })}
-            style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: "#174D3A", alignItems: "center", justifyContent: "center" }}
+            style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" }}
           >
-            <Mic size={20} color="#FFFFFF" />
+            <Mic size={20} color={colors.onPrimary} />
           </Pressable>
         </Card>
       </View>
