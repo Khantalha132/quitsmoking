@@ -40,9 +40,12 @@ export default function HomeScreen() {
   if (loading || !stats) {
     return (
       <Screen>
-        <Text variant="body" color="secondary">
-          Loading your dashboard…
-        </Text>
+        <View style={{ flex: 1, justifyContent: "center", alignItems: "center", gap: spacing.md, paddingVertical: 48 }}>
+          <Text variant="h3">Preparing your dashboard</Text>
+          <Text variant="body" color="secondary" style={{ textAlign: "center" }}>
+            Calculating smoke-free time, savings, and milestones from your data…
+          </Text>
+        </View>
       </Screen>
     );
   }

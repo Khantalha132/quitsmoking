@@ -28,7 +28,7 @@ export function Button({
   // Fixed high-contrast colors so labels never disappear in dark mode
   const styles =
     variant === "danger"
-      ? { bg: "#E11D48", text: "#FFFFFF", border: "transparent", bw: 0 }
+      ? { bg: colors.danger, text: "#FFFFFF", border: "transparent", bw: 0 }
       : variant === "secondary"
         ? {
             bg: colors.surface,
@@ -39,9 +39,9 @@ export function Button({
         : variant === "ghost"
           ? { bg: "transparent", text: colors.primary, border: "transparent", bw: 0 }
           : {
-              // primary
-              bg: "#059669",
-              text: "#FFFFFF",
+              // primary — theme token so light/dark stay consistent
+              bg: colors.primary,
+              text: colors.onPrimary,
               border: "transparent",
               bw: 0,
             };
