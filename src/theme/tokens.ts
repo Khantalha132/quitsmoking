@@ -5,6 +5,11 @@
  */
 
 export const palette = {
+  forest: "#174D3A",
+  sage: "#A8C5A9",
+  warmWhite: "#F7F8F4",
+  softMint: "#DDF2E4",
+
   emerald50: "#ECFDF5",
   emerald100: "#D1FAE5",
   emerald200: "#A7F3D0",
@@ -41,17 +46,17 @@ export const palette = {
 };
 
 export const lightColors = {
-  background: palette.slate50,
+  background: palette.warmWhite,
   surface: palette.white,
-  surfaceAlt: palette.slate100,
-  border: palette.slate200,
-  textPrimary: palette.slate900,
-  textSecondary: palette.slate500,
-  textTertiary: palette.slate400,
-  primary: palette.emerald600,
-  primaryMuted: palette.emerald100,
+  surfaceAlt: "#EFF3ED",
+  border: "#E3E9E1",
+  textPrimary: "#18352B",
+  textSecondary: "#66766F",
+  textTertiary: "#94A39C",
+  primary: palette.forest,
+  primaryMuted: palette.softMint,
   onPrimary: palette.white,
-  accent: palette.teal600,
+  accent: palette.sage,
   danger: palette.coral500,
   dangerMuted: "#FFE4E6",
   warning: palette.amber500,
@@ -90,9 +95,9 @@ export const spacing = {
 
 export const radius = {
   sm: 8,
-  md: 14,
+  md: 16,
   lg: 20,
-  xl: 28,
+  xl: 24,
   pill: 999,
 };
 

@@ -32,9 +32,9 @@ export default function JournalEntryScreen() {
   const { colors, radius, spacing } = useAppTheme();
   const { user } = useCurrentUser();
   const { showToast } = useToast();
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, text } = useLocalSearchParams<{ id?: string; text?: string }>();
   const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
+  const [body, setBody] = useState(typeof text === "string" ? text : "");
   const [mood, setMood] = useState<Mood | null>(null);
   const [tags, setTags] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);

@@ -1,37 +1,35 @@
 import React, { useEffect, useState } from "react";
-import { View } from "react-native";
+import { Image, Pressable, TextInput, View } from "react-native";
 import { router } from "expo-router";
-import { Cigarette, DollarSign, Flame, HeartPulse, Target } from "lucide-react-native";
+import {
+  Bell,
+  CalendarDays,
+  Cigarette,
+  DollarSign,
+  HeartPulse,
+  Mic,
+  UserRound,
+} from "lucide-react-native";
 import { Screen } from "../../src/components/ui/Screen";
 import { Text } from "../../src/components/ui/Text";
 import { Button } from "../../src/components/ui/Button";
 import { Card } from "../../src/components/ui/Card";
-import { StatCard } from "../../src/components/dashboard/StatCard";
-import { SmokeFreeTimeCard } from "../../src/components/dashboard/SmokeFreeTimeCard";
-import { LevelBadge } from "../../src/components/dashboard/LevelBadge";
-import { ProgressRing } from "../../src/components/charts/ProgressRing";
 import { useAppTheme } from "../../src/theme/ThemeProvider";
 import { useCurrentUser } from "../../src/hooks/useCurrentUser";
 import { useDashboardStats } from "../../src/hooks/useDashboardStats";
-import { getSmokingProfile } from "../../src/services/database/smokingProfileRepository";
-import { getTodayMotivationalMessage } from "../../src/constants/content";
-import { BannerAdSlot } from "../../src/components/ads/BannerAd";
 import { getGoals, getGoalProgress } from "../../src/services/database/goalsRepository";
 import type { UserGoal } from "../../src/types/models";
 
 export default function HomeScreen() {
-  const { colors, spacing } = useAppTheme();
+  const { spacing } = useAppTheme();
   const { user } = useCurrentUser();
   const { stats, loading } = useDashboardStats(user?.id);
-  const [dailyGoal, setDailyGoal] = useState<string | null>(null);
   const [primaryGoal, setPrimaryGoal] = useState<UserGoal | null>(null);
-  const message = getTodayMotivationalMessage();
+  const [journalPrompt, setJournalPrompt] = useState("");
 
   useEffect(() => {
     if (!user) return;
     (async () => {
-      const profile = await getSmokingProfile(user.id);
-      setDailyGoal(profile?.dailyMotivationGoal ?? null);
       const goals = await getGoals(user.id, { status: "active" });
       setPrimaryGoal(goals[0] ?? null);
     })();
@@ -78,170 +76,173 @@ export default function HomeScreen() {
     : null;
 
   return (
-    <Screen>
+    <Screen style={{ backgroundColor: "#F7F8F4" }}>
       <View style={{ gap: spacing.lg }}>
-        {/* WHERE AM I */}
-        <View>
-          <Text variant="caption" color="secondary">
-            {new Date().toLocaleDateString(undefined, {
-              weekday: "long",
-              month: "long",
-              day: "numeric",
-            })}
+        <Card
+          padded={false}
+          style={{
+            backgroundColor: "#174D3A",
+            borderWidth: 0,
+            borderRadius: 24,
+            overflow: "hidden",
+            padding: spacing.lg,
+            paddingTop: spacing.md,
+            shadowColor: "#174D3A",
+            shadowOffset: { width: 0, height: 10 },
+            shadowOpacity: 0.16,
+            shadowRadius: 18,
+            elevation: 8,
+          }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: spacing.lg }}>
+            <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: "#A8C5A9", alignItems: "center", justifyContent: "center" }}>
+              {user?.name ? (
+                <Text variant="h3" style={{ color: "#174D3A" }}>{user.name.charAt(0).toUpperCase()}</Text>
+              ) : (
+                <UserRound size={21} color="#174D3A" />
+              )}
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Notifications"
+              onPress={() => router.push("/settings")}
+              style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(255,255,255,0.12)", alignItems: "center", justifyContent: "center" }}
+            >
+              <Bell size={20} color="#FFFFFF" />
+            </Pressable>
+          </View>
+
+          <Text variant="h2" color="onPrimary">
+            Hey {user?.name?.trim() || "there"}
           </Text>
-          <Text variant="h1">
-            Day {days} of your smoke-free journey
+          <Text variant="h1" color="onPrimary" style={{ marginTop: spacing.xs }}>
+            You&apos;ve been smoke-free
           </Text>
-          <Text variant="body" color="secondary">
-            {user?.name ? `Keep going, ${user.name}.` : "Every hour counts."}
+          <Text variant="h1" color="onPrimary" style={{ color: "#DDF2E4" }}>
+            for {days} {days === 1 ? "day" : "days"}
           </Text>
-        </View>
+          <Text variant="caption" style={{ color: "#DCE8DF", marginTop: spacing.sm }}>
+            Remember, one day at a time and you&apos;re doing great.
+          </Text>
 
-        <SmokeFreeTimeCard elapsed={stats.elapsed} />
-
-        <LevelBadge bestStreakDays={stats.bestStreakDays} />
-
-        {/* WHAT HAVE I ACHIEVED */}
-        <View style={{ flexDirection: "row", gap: spacing.md }}>
-          <StatCard
-            label="Cigarettes Avoided"
-            value={stats.cigarettesAvoided.toLocaleString()}
-            icon={<Cigarette size={16} color={colors.textSecondary} />}
-          />
-          <StatCard
-            label="Money Saved"
-            value={`$${stats.moneySaved.total.toFixed(2)}`}
-            icon={<DollarSign size={16} color={colors.textSecondary} />}
-            accentColor={colors.success}
-          />
-        </View>
-
-        <View style={{ flexDirection: "row", gap: spacing.md }}>
-          <StatCard
-            label="Current Streak"
-            value={`${stats.currentStreakDays}d`}
-            icon={<Flame size={16} color={colors.textSecondary} />}
-          />
-          <StatCard
-            label="Today's Cravings"
-            value={`${stats.todayCravingCount}`}
-            icon={<HeartPulse size={16} color={colors.textSecondary} />}
-          />
-        </View>
-
-        {/* WHAT IS NEXT */}
-        {stats.nextMilestone && (
-          <Card>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.lg }}>
-              <ProgressRing percent={stats.nextMilestone.percent} size={88} strokeWidth={8} />
-              <View style={{ flex: 1 }}>
-                <Text variant="caption" color="secondary">
-                  Next milestone
-                </Text>
-                <Text variant="h3">{stats.nextMilestone.title}</Text>
-                <Text variant="caption" color="tertiary" numberOfLines={2}>
-                  {stats.nextMilestone.description}
-                </Text>
+          <View style={{ flexDirection: "row", gap: spacing.sm, marginTop: spacing.xl }}>
+            <View style={{ flex: 1.15, minHeight: 92, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.11)", borderWidth: 1, borderColor: "rgba(255,255,255,0.08)", padding: spacing.md, justifyContent: "space-between" }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                <Text variant="h2" color="onPrimary">{days}</Text>
+                <CalendarDays size={16} color="#DDF2E4" />
               </View>
+              <Text variant="caption" style={{ color: "#DCE8DF" }}>Days clean</Text>
             </View>
-          </Card>
-        )}
+            <View style={{ flex: 1, minHeight: 92, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.11)", borderWidth: 1, borderColor: "rgba(255,255,255,0.08)", padding: spacing.md, justifyContent: "space-between" }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                <Text variant="h2" color="onPrimary">{stats.todayCravingCount}</Text>
+                <HeartPulse size={16} color="#DDF2E4" />
+              </View>
+              <Text variant="caption" style={{ color: "#DCE8DF" }}>Today&apos;s cravings</Text>
+            </View>
+          </View>
 
-        {/* CURRENT GOAL */}
-        {primaryGoal && goalProgress ? (
-          <Card style={{ borderLeftWidth: 3, borderLeftColor: colors.primary }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
-              <Target size={18} color={colors.primary} />
-              <Text variant="caption" color="secondary">
-                Active goal
-              </Text>
+          <View style={{ flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm }}>
+            <View style={{ flex: 1.15, minHeight: 92, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.11)", borderWidth: 1, borderColor: "rgba(255,255,255,0.08)", padding: spacing.md, justifyContent: "space-between" }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                <Text variant="h2" color="onPrimary">${stats.moneySaved.total.toFixed(0)}</Text>
+                <DollarSign size={16} color="#DDF2E4" />
+              </View>
+              <Text variant="caption" style={{ color: "#DCE8DF" }}>Money saved</Text>
             </View>
-            <Text variant="bodyMedium" style={{ marginTop: 4 }}>
-              {primaryGoal.title}
-            </Text>
-            <Text variant="caption" color="secondary">
-              {goalProgress.percent}% · {goalProgress.remaining} remaining
-            </Text>
-            <View style={{ marginTop: spacing.sm }}>
-              <Button
-                label="View all goals"
-                variant="ghost"
-                onPress={() => router.push("/(tabs)/progress")}
-              />
+            <View style={{ flex: 1, minHeight: 92, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.11)", borderWidth: 1, borderColor: "rgba(255,255,255,0.08)", padding: spacing.md, justifyContent: "space-between" }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                <Text variant="h2" color="onPrimary">{stats.cigarettesAvoided.toLocaleString()}</Text>
+                <Cigarette size={16} color="#DDF2E4" />
+              </View>
+              <Text variant="caption" style={{ color: "#DCE8DF" }}>Cigarettes avoided</Text>
             </View>
-          </Card>
-        ) : dailyGoal ? (
-          <Card style={{ borderLeftWidth: 3, borderLeftColor: colors.primary }}>
-            <Text variant="caption" color="secondary">
-              Today's intention
-            </Text>
-            <Text variant="bodyMedium">{dailyGoal}</Text>
-          </Card>
-        ) : (
-          <Card>
-            <Text variant="body" color="secondary">
-              Set a goal so you always know what you are working toward.
-            </Text>
-            <View style={{ marginTop: spacing.sm }}>
-              <Button
-                label="Add a goal"
-                variant="secondary"
-                onPress={() => router.push("/(tabs)/progress")}
-              />
-            </View>
-          </Card>
-        )}
+          </View>
+        </Card>
 
-        <Card style={{ backgroundColor: colors.primaryMuted }}>
-          <Text variant="bodyMedium" style={{ fontStyle: "italic" }}>
-            "{message}"
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: spacing.xs }}>
+          <Text variant="bodyMedium" color="primary">Current goal</Text>
+          <Pressable
+            onPress={() => router.push("/(tabs)/progress")}
+            accessibilityRole="button"
+            accessibilityLabel="Set new goal"
+          >
+            <Text variant="caption" color="primary">Set new goal +</Text>
+          </Pressable>
+        </View>
+
+        <Card style={{ flexDirection: "row", alignItems: "center", borderColor: "#E4EAE5", paddingVertical: spacing.xl }}>
+          <View style={{ flex: 1 }}>
+            <Text variant="h3">
+              {primaryGoal?.title || "Stay clean for 365 days"}
+            </Text>
+            <Text variant="caption" color="secondary" style={{ marginTop: spacing.xs }}>
+              {primaryGoal ? `${goalProgress?.remaining || ""} remaining` : `You're ${days} days in — keep going!`}
+            </Text>
+          </View>
+          <Text variant="h1" style={{ color: "#174D3A", marginLeft: spacing.md }}>
+            {goalProgress?.percent ?? Math.min(Math.round((days / 365) * 100), 100)}%
           </Text>
         </Card>
 
-        <BannerAdSlot />
-
-        {/* WHAT SHOULD I DO TODAY */}
-        <Text variant="h3">Today's actions</Text>
-
-        <Button
-          label="I'm having a craving"
-          variant="danger"
-          onPress={() => router.push("/craving")}
-          accessibilityHint="Opens emergency craving support"
-        />
-
-        <View style={{ flexDirection: "row", gap: spacing.md }}>
-          <View style={{ flex: 1 }}>
-            <Button
-              label="Log cigarette"
-              variant="secondary"
-              onPress={() => router.push("/log/cigarette")}
-            />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Button
-              label="Journal"
-              variant="secondary"
-              onPress={() => router.push("/log/journal-entry")}
-            />
-          </View>
+        <View
+          style={{
+            height: 132,
+            borderRadius: 20,
+            overflow: "hidden",
+            justifyContent: "center",
+            alignItems: "flex-end",
+          }}
+        >
+          <Image
+            source={require("../../assets/recovery-sunrise.jpg")}
+            resizeMode="cover"
+            style={{ position: "absolute", width: "100%", height: "100%" }}
+          />
+          <View
+            style={{
+              position: "absolute",
+              width: "100%",
+              height: "100%",
+              backgroundColor: "rgba(16, 51, 39, 0.28)",
+            }}
+          />
+          <Text
+            variant="h2"
+            style={{
+              width: "68%",
+              color: "#FFFFFF",
+              textAlign: "right",
+              paddingRight: spacing.lg,
+              textShadowColor: "rgba(0,0,0,0.35)",
+              textShadowOffset: { width: 0, height: 1 },
+              textShadowRadius: 3,
+            }}
+          >
+            Recovery is about progression, not perfection
+          </Text>
         </View>
 
-        <Button
-          label="Talk to Quit Coach"
-          variant="secondary"
-          onPress={() => router.push("/coach")}
-        />
-
-        {!user?.isPremium && (
-          <Card style={{ backgroundColor: colors.primaryMuted, gap: spacing.sm }}>
-            <Text variant="bodyMedium">Go Premium — $4.99 lifetime</Text>
-            <Text variant="caption" color="secondary">
-              Remove ads. Unlock advanced analytics, unlimited goals, and premium craving tools.
-            </Text>
-            <Button label="See Premium" onPress={() => router.push("/premium")} />
-          </Card>
-        )}
+        <Card style={{ flexDirection: "row", alignItems: "center", paddingVertical: spacing.sm, paddingHorizontal: spacing.md }}>
+          <TextInput
+            value={journalPrompt}
+            onChangeText={setJournalPrompt}
+            placeholder="What made you proud today?"
+            placeholderTextColor="#94A39C"
+            style={{ flex: 1, color: "#18352B", fontSize: 15, paddingVertical: spacing.sm }}
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Record a journal entry"
+            onPress={() => router.push({
+              pathname: "/log/journal-entry",
+              params: journalPrompt ? { text: journalPrompt } : undefined,
+            })}
+            style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: "#174D3A", alignItems: "center", justifyContent: "center" }}
+          >
+            <Mic size={20} color="#FFFFFF" />
+          </Pressable>
+        </Card>
       </View>
     </Screen>
   );
