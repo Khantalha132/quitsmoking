@@ -104,7 +104,9 @@ export default function RootLayout() {
     () => AppState.currentState !== "active"
   );
   const backgroundedAt = useRef<number | null>(null);
-  const appState = useRef<AppStateStatus>(AppState.currentState);
+  const appState = useRef<AppStateStatus>(
+    (AppState.currentState as AppStateStatus) ?? "inactive"
+  );
 
   const bootstrap = useCallback(async () => {
     try {
